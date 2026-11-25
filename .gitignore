@@ -42,10 +42,10 @@ funclist
 .generated_files/
 build/
 dist/
-nbproject/
-Makefile*
+#nbproject/
+#Makefile*
 Package-*
-private/
+#private/
 _build/
 !cmake/**/user.cmake
 cmake/**/.generated/*
