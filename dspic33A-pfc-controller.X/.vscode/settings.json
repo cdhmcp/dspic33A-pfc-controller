@@ -1,0 +1,14 @@
+{
+    "mplab.clangd.compileCommandsDir": "${workspaceFolder}/_build/dspic33A-pfc-controller/default",
+    "mplab.clangd.arguments": [
+        "--header-insertion=never"
+    ],
+    "mplab.clangd.path": "c:\\Program Files\\Microchip\\xc-dsc\\v4.00\\bin\\xc-dsc-clangd.exe",
+    "memory-inspector.debugTypes": [
+        "arm-debugger",
+        "embedded-debug",
+        "gdb",
+        "gdbtarget",
+        "mplab-core-da"
+    ]
+}
