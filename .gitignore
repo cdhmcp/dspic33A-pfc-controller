@@ -49,6 +49,7 @@ Package-*
 _build/
 !cmake/**/user.cmake
 cmake/**/.generated/*
+cmake/**/**/.generated/*
 cmake/**/CMake*
 out/
 *.bak*
@@ -56,3 +57,4 @@ out/
 dspic33A-pfc-controller.X/queuelogs/
 
 docs-not-tracked/
+dspic33A-pfc-controller.X/cmake/dspic33A-pfc-controller/default/.generated/
