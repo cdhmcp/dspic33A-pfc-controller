@@ -38,6 +38,7 @@
 #include "../../adc/adc2.h"
 #include "../../adc/adc3.h"
 #include "../../adc/adc4.h"
+#include "../../cmp/cmp1.h"
 #include "../../cmp/cmp3.h"
 #include "../dmt.h"
 #include "../../opa/opa1.h"
@@ -57,6 +58,7 @@ void SYSTEM_Initialize(void)
     ADC2_Initialize();
     ADC3_Initialize();
     ADC4_Initialize();
+    CMP1_Initialize();
     CMP3_Initialize();
     DMT_Initialize();
     OPA1_Initialize();

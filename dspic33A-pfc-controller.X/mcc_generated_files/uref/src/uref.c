@@ -43,8 +43,8 @@
 
 void UREF_Initialize (void)
 {
-    // OUTSEL None; INSEL DAC3; ON enabled; 
-    UREFCON = 0x8800UL;
+    // OUTSEL None; INSEL DAC1; ON enabled; 
+    UREFCON = 0x8600UL;
 }
 
 void UREF_Deinitialize (void)

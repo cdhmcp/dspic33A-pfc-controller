@@ -1,0 +1,14 @@
+# Project-scoped Microchip MCP servers. Codex loads this after project trust.
+# Reference: https://developers.openai.com/codex/mcp/
+
+[mcp_servers.microchip_products]
+url = "https://api.microchip.com/mcp/resources"
+enabled = true
+startup_timeout_sec = 30
+tool_timeout_sec = 120
+
+[mcp_servers.microchip_mplabdocs]
+url = "https://ai.microchip.com/tools/mplabdocs/mcp"
+enabled = true
+startup_timeout_sec = 60
+tool_timeout_sec = 120
