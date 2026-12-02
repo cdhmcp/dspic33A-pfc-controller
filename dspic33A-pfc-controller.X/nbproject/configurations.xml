@@ -17,6 +17,7 @@
           <itemPath>mcc_generated_files/adc/adc2.h</itemPath>
         </logicalFolder>
         <logicalFolder name="cmp" displayName="cmp" projectFiles="true">
+          <itemPath>mcc_generated_files/cmp/cmp1.h</itemPath>
           <itemPath>mcc_generated_files/cmp/cmp3.h</itemPath>
           <itemPath>mcc_generated_files/cmp/cmp_interface.h</itemPath>
           <itemPath>mcc_generated_files/cmp/cmp_types.h</itemPath>
@@ -85,6 +86,7 @@
         </logicalFolder>
         <logicalFolder name="cmp" displayName="cmp" projectFiles="true">
           <logicalFolder name="src" displayName="src" projectFiles="true">
+            <itemPath>mcc_generated_files/cmp/src/cmp1.c</itemPath>
             <itemPath>mcc_generated_files/cmp/src/cmp3.c</itemPath>
           </logicalFolder>
         </logicalFolder>

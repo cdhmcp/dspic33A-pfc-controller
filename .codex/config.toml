@@ -7,6 +7,12 @@ enabled = true
 startup_timeout_sec = 30
 tool_timeout_sec = 120
 
+[mcp_servers.microchip_products.tools.search_products]
+approval_mode = "approve"
+
+[mcp_servers.microchip_products.tools.search_microchip_product_documents]
+approval_mode = "approve"
+
 [mcp_servers.microchip_mplabdocs]
 url = "https://ai.microchip.com/tools/mplabdocs/mcp"
 enabled = true

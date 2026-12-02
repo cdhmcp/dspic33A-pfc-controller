@@ -3,10 +3,12 @@
 #include "pfc_params.h"
 #include "mcc_generated_files/system/pins.h"
 
+#if !PFC_DEBUG_MODE
 static uint16_t vavg_update_count = 0U;
+#endif
 
 // ADC2 ISR: Master multiplier - computes current reference and writes DAC3
-// Runs at switching frequency (up to 500 kHz). Budget: 400 cycles at 200 MHz.
+// Runs on the ADC2 software trigger from Timer1 (40 kHz).
 void __attribute__((__interrupt__, no_auto_psv)) _AD2CH0Interrupt(void)
 {
     uint16_t iac_raw  = (uint16_t)AD2CH0DATA;
@@ -68,7 +70,7 @@ void __attribute__((__interrupt__, no_auto_psv)) _AD3CH0Interrupt(void)
     IFS6bits.AD3CH0IF = 0U;
 }
 
-// Timer1 callback: 40us scheduler (25kHz)
+// Timer1 callback: 25us scheduler (40kHz)
 // Overrides the weak TMR1_TimeoutCallback defined in MCC tmr1.c.
 // The MCC ISR (_T1Interrupt) calls this and clears the interrupt flag.
 void TMR1_TimeoutCallback(void)
@@ -82,8 +84,7 @@ void TMR1_TimeoutCallback(void)
 
     // Trigger all software-triggered ADCs together
     //AD2 has the ISR where all ADC values are read.  So we trigger that last
-    //Maybe need to add NOP()'s before AD2 trigger if it seems AD1 or AD4 values\\
-      are not ready by the time ADC2 ISR hits
+    // Verify AD1 and AD4 sample availability if the trigger timing changes.
     AD1SWTRGbits.CH0TRG = 1U;
     AD4SWTRGbits.CH0TRG = 1U;
     AD2SWTRGbits.CH0TRG = 1U;

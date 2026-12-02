@@ -22,17 +22,11 @@ static uint32_t state_counter     = 0U;
 static uint16_t brown_in_count    = 0U;
 static uint16_t brown_out_count   = 0U;
 static uint16_t ov_count          = 0U;
-static uint16_t soft_start_step   = 0U;
-static uint16_t duty_max_target   = 0U;
 static uint16_t heartbeat_counter = 0U;
 
-// === Forward Declarations ===
-static int8_t PFC_FreqSelect_Read(void);
-static void   PFC_EnterFault(pfc_fault_code_t code);
-#if !PFC_DEBUG_MODE
-static uint16_t PFC_DeadTime_Decode(uint16_t adc_val);
-#endif
+static void PFC_EnterFault(pfc_fault_code_t code);
 
+#if !PFC_DEBUG_MODE
 // === Frequency Selection ===
 static int8_t PFC_FreqSelect_Read(void)
 {
@@ -62,7 +56,6 @@ static int8_t PFC_FreqSelect_Read(void)
 }
 
 // === Dead-Time Selection ===
-#if !PFC_DEBUG_MODE
 // Maps a dead-time divider reading to a PGxDT register value.
 // Band 0 (lowest voltage) = 100ns, band 9 = 10ns. A reading that falls in a
 // guard band between positions returns the 100ns default rather than faulting,
@@ -98,12 +91,34 @@ static uint16_t PFC_DeadTime_Decode(uint16_t adc_val)
 }
 #endif
 
+static void PFC_StartSwitching(void)
+{
+    // Acknowledge the previous fault event before rearming the generators.
+    PG1STATbits.FLT1EVT = 0U;
+
+    // Prepare both generators while stopped. The duty write requests a
+    // buffered update, so release the output overrides before writing duty.
+    PG1IOCON2 &= ~(_PG1IOCON2_OVRENH_MASK | _PG1IOCON2_OVRENL_MASK);
+    PG5IOCON2 &= ~(_PG5IOCON2_OVRENH_MASK | _PG5IOCON2_OVRENL_MASK);
+    PG1DC = 0U;
+    PG5DC = 0U;
+    PG1STATbits.UPDREQ = 1U;
+    PG5STATbits.UPDREQ = 1U;
+
+    g_pfc_running = 1U;
+    PG5CONbits.ON = 1U; // Arm the client before PG1 issues its first EOC trigger.
+    PG1CONbits.ON = 1U;
+}
+
 // === Initialization ===
 void PFC_App_Init(void)
 {
     PG1CONbits.ON = 0U;
     PG5CONbits.ON = 0U;
     g_pfc_running = 0U;
+    // MCC starts DAC1 at its lowest configurable code (205). Use zero
+    // for the voltage-loop reference before the application can start PWM.
+    DAC1DATbits.DACDAT = 0U;
 
     CMP3_Calibrate();
 
@@ -114,8 +129,7 @@ void PFC_App_Init(void)
 
     if (freq_index < 0)
     {
-        g_pfc_state = PFC_STATE_FAULT;
-        g_fault_code = PFC_FAULT_FREQ_SELECT;
+        PFC_EnterFault(PFC_FAULT_FREQ_SELECT);
         return;
     }
 #endif
@@ -153,26 +167,9 @@ void PFC_App_Init(void)
     PG1DT = ((uint32_t)dt_pwm1 << 16) | (uint32_t)dt_pwm1;
     PG5DT = ((uint32_t)dt_pwm5 << 16) | (uint32_t)dt_pwm5;
 
-    // Duty cycle limits
-    duty_max_target = period_int - DUTY_HEADROOM_COUNTS;
+    // Fixed duty cycle limits apply whenever switching is enabled.
     g_duty_min_int = DUTY_MIN_DEFAULT;
-    g_duty_max_int = 0U;
-
-    // Compute soft-start ramp step: (target - initial) / ticks
-    if (duty_max_target > SOFT_START_DUTY_INITIAL)
-    {
-        soft_start_step = (duty_max_target - SOFT_START_DUTY_INITIAL) / SOFT_START_TICKS;
-        if (soft_start_step == 0U) soft_start_step = 1U;
-    }
-    else
-    {
-        soft_start_step = 1U;
-    }
-    
-    //rev A1 silicon has an errata where you cannot use the DACOUT function (DAC on a pin).
-    //So we are routing the DAC output through UREF as a workaround for the nano dev board.
-    //A2 silicon does not have this issue.
-    UREFCONbits.OUTSEL = 1U;
+    g_duty_max_int = period_int - DUTY_HEADROOM_COUNTS;
 
     // Adjust interrupt priorities: ADC2 > ADC3 > Timer1
     IPC22bits.AD2CH0IP = 6U;
@@ -182,31 +179,17 @@ void PFC_App_Init(void)
     AD4SWTRGbits.CH0TRG = 1U;
 
 #if PFC_DEBUG_MODE
-    // Debug mode: bypass state machine, enable multiplier immediately
-    // PWM timebase runs to trigger ADC1/2/3, but output is forced low
+    // Bypass the voltage loop to test the multiplier and PWM outputs.
     OPA1_Disable();
     OPA3_UnityGainEnable(true);
-    g_pfc_running = 1U;
-    g_pfc_state = PFC_STATE_DEBUG;
-    g_inv_vavg_sq = VAVG_SQ_NUMERATOR;  // Unity gain until Timer1 computes live value
-    g_duty_max_int = duty_max_target;
+    g_inv_vavg_sq = VAVG_SQ_NUMERATOR;
     PG1F1PCI2 = 0x0UL;
-    PG1IOCON2bits.OVRDAT = 0U;
-    PG1IOCON2bits.OVRENH = 0U;          // Allow PWM output (test duty from ADC3 input)
-    PG1IOCON2bits.OVRENL = 0U;
-    PG5IOCON2bits.OVRDAT = 0U;
-    PG5IOCON2bits.OVRENH = 0U;
-    PG5IOCON2bits.OVRENL = 0U;
-    PG1STATbits.UPDREQ = 1U;            // Latch buffered PER/TRIGA/DC into active registers
-    PG5STATbits.UPDREQ = 1U;
-    // PG5 takes its start-of-cycle from PG1's trigger output (PG5CON SOCS = PG1,
-    // PG1EVT1 PGTRGSEL = EOC), so it must be armed before PG1's first EOC.
-    PG5CONbits.ON = 1U;                 // Waits for PG1 EOC; same period (MPER) and duty
-    PG1CONbits.ON = 1U;                 // Start PWM timebase (triggers ADCs)
+    PFC_StartSwitching();
+    g_pfc_state = PFC_STATE_DEBUG;
 #else
-    g_pfc_state = PFC_STATE_STANDBY;
     state_counter = 0U;
     brown_in_count = 0U;
+    g_pfc_state = PFC_STATE_STANDBY;
 #endif
 }
 
@@ -227,13 +210,14 @@ static void PFC_EnterFault(pfc_fault_code_t code)
     PG5IOCON2bits.OVRENL = 1U;
 
     PG1F1PCI1bits.SWTERM = 1U;
+    DAC1DATbits.DACDAT = 0U;
 
+    state_counter = 0U;
     g_fault_code = code;
     g_pfc_state = PFC_STATE_FAULT;
-    state_counter = 0U;
 }
 
-// === State Machine (called from Timer1 ISR every 40us) ===
+// === State Machine (called from Timer1 ISR every 25us) ===
 void PFC_StateMachine_Tick(void)
 {
 
@@ -271,41 +255,40 @@ void PFC_StateMachine_Tick(void)
             state_counter++;
             if (state_counter >= RELAY_SETTLE_TICKS)
             {
-                g_pfc_state = PFC_STATE_SOFT_START;
                 state_counter = 0U;
-                g_duty_max_int = SOFT_START_DUTY_INITIAL;
-                PG1IOCON2bits.OVRDAT = 0U;
-                PG1IOCON2bits.OVRENH = 0U;
-                PG1IOCON2bits.OVRENL = 0U;
-                PG5IOCON2bits.OVRDAT = 0U;
-                PG5IOCON2bits.OVRENH = 0U;
-                PG5IOCON2bits.OVRENL = 0U;
-                PG5CONbits.ON = 1U;     // Arm client before PG1 issues its first EOC trigger
-                PG1CONbits.ON = 1U;
-                g_pfc_running = 1U;
+                g_pfc_state = PFC_STATE_SOFT_START;
+                PFC_StartSwitching();
             }
             break;
 
         case PFC_STATE_SOFT_START:
-            state_counter++;
-            g_duty_max_int += soft_start_step;
-            if (g_duty_max_int >= duty_max_target)
-            {
-                g_duty_max_int = duty_max_target;
-                g_pfc_state = PFC_STATE_RUNNING;
-                state_counter = 0U;
-                brown_out_count = 0U;
-                ov_count = 0U;
-            }
-            // Check for hardware overcurrent fault during ramp
+        {
             if (PG1STATbits.FLT1EVT)
             {
                 PFC_EnterFault(PFC_FAULT_OVERCURRENT);
+                break;
+            }
+
+            state_counter++;
+            uint32_t scaled_reference = state_counter * OPA1_REF_RUN_DAC_CODE;
+            uint16_t reference = (uint16_t)(scaled_reference / SOFT_START_TICKS);
+            if (DAC1DATbits.DACDAT != reference)
+            {
+                DAC1DATbits.DACDAT = reference;
+            }
+
+            if (state_counter >= SOFT_START_TICKS)
+            {
+                state_counter = 0U;
+                brown_out_count = 0U;
+                ov_count = 0U;
+                g_pfc_state = PFC_STATE_RUNNING;
             }
             break;
+        }
 
         case PFC_STATE_RUNNING:
-            // Overvoltage detection: ADC1 reading above threshold means Vout too high
+            // Existing overvoltage trip uses the OPA1 error output sampled by ADC1.
             if ((uint16_t)AD1CH0DATA > VOUT_OV_THRESHOLD)
             {
                 ov_count++;
@@ -343,6 +326,11 @@ void PFC_StateMachine_Tick(void)
             break;
 
         case PFC_STATE_FAULT:
+            if (g_fault_code == PFC_FAULT_FREQ_SELECT)
+            {
+                break; // PWM timing was never configured. Reset to re-read the selector.
+            }
+
             state_counter++;
             if (state_counter >= FAULT_COOLDOWN_TICKS)
             {

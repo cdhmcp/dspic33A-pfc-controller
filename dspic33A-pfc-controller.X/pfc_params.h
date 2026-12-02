@@ -5,7 +5,9 @@
 
 // === Debug Mode ===
 // Set to 1 to bypass state machine and test multiplier output on DAC3 and PWM output
+#ifndef PFC_DEBUG_MODE
 #define PFC_DEBUG_MODE              0U
+#endif
 
 // === System Clocks ===
 #define FCY                         200000000UL
@@ -27,13 +29,13 @@
 #define VAVG_BROWN_OUT_THRESHOLD    600U
 #define VOUT_OV_THRESHOLD           3750U
 
-// === Timing (40us ticks @ 25kHz Timer1) ===
-#define BROWN_IN_TIME_TICKS         15000U      // 600ms
-#define BROWN_OUT_TIME_TICKS        750U        // 30ms
-#define RELAY_SETTLE_TICKS          1250U       // 50ms
-#define SOFT_START_TICKS            5000U       // 200ms
-#define OV_DEBOUNCE_TICKS           25U         // 1ms
-#define FAULT_COOLDOWN_TICKS        125000UL    // 5s
+// === Timing (25us ticks @ 40kHz Timer1) ===
+#define BROWN_IN_TIME_TICKS         15000U      // 375ms
+#define BROWN_OUT_TIME_TICKS        750U        // 18.75ms
+#define RELAY_SETTLE_TICKS          1250U       // 31.25ms
+#define SOFT_START_TICKS            8000U       // 200ms
+#define OV_DEBOUNCE_TICKS           25U         // 625us
+#define FAULT_COOLDOWN_TICKS        125000UL    // 3.125s
 
 // === Duty Cycle Limits ===
 #define DUTY_MAX_PERCENT            95U
@@ -41,7 +43,7 @@
 #define DUTY_HEADROOM_COUNTS        200U
 
 // === Soft-Start ===
-#define SOFT_START_DUTY_INITIAL     100U        // Integer PWM counts (~2.5% at 100kHz)
+#define OPA1_REF_RUN_DAC_CODE       2048U       // DAC1 midscale
 
 // === Frequency Selection ===
 // 12-bit ADC range (0-4095) divided into 20 positions
@@ -78,10 +80,10 @@
                                             // an out-of-band divider reading
 
 // === Feedforward Update Rate ===
-#define VAVG_UPDATE_DECIMATION      25U         // Compute 1/VAVG^2 every N Timer1 ticks (25 = 1kHz at 25kHz Timer1)
+#define VAVG_UPDATE_DECIMATION      25U         // Compute 1/VAVG^2 every 625us
 
 // === Heartbeat LED ===
-#define HEARTBEAT_PERIOD_TICKS      12500U      // Toggle every 500ms (12500 x 40us)
+#define HEARTBEAT_PERIOD_TICKS      12500U      // Toggle every 312.5ms
 
 // PWM period lookup table (integer counts at 400 MHz, before << 4 shift)
 // PG1PER = (400_000_000 / freq_hz - 1) for each frequency step
