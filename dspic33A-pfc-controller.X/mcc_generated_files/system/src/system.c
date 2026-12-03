@@ -46,6 +46,7 @@
 #include "../../opa/opa3.h"
 #include "../../pwm_hs/pwm.h"
 #include "../../timer/tmr1.h"
+#include "../../timer/tmr2.h"
 #include "../../uref/uref.h"
 #include "../interrupt.h"
 
@@ -66,6 +67,7 @@ void SYSTEM_Initialize(void)
     OPA3_Initialize();
     PWM_Initialize();
     TMR1_Initialize();
+    TMR2_Initialize();
     UREF_Initialize();
     INTERRUPT_GlobalEnable();
     INTERRUPT_Initialize();

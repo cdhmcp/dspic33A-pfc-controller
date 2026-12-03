@@ -5,7 +5,7 @@
 
 // === Debug Mode ===
 // Set to 1 to bypass state machine and test multiplier output on DAC3 and PWM output
-#define PFC_DEBUG_MODE              0U
+#define PFC_DEBUG_MODE              1U
 
 // === System Clocks ===
 #define FCY                         200000000UL
@@ -27,13 +27,25 @@
 #define VAVG_BROWN_OUT_THRESHOLD    600U
 #define VOUT_OV_THRESHOLD           3750U
 
-// === Timing (40us ticks @ 25kHz Timer1) ===
-#define BROWN_IN_TIME_TICKS         15000U      // 600ms
-#define BROWN_OUT_TIME_TICKS        750U        // 30ms
-#define RELAY_SETTLE_TICKS          1250U       // 50ms
-#define SOFT_START_TICKS            5000U       // 200ms
-#define OV_DEBOUNCE_TICKS           25U         // 1ms
-#define FAULT_COOLDOWN_TICKS        125000UL    // 5s
+// === Scheduler Tick Rates ===
+// Timer1 (10us / 100 kHz): ADC software triggers + VAVG capture only - no counters.
+// Timer2 (1ms  / 1 kHz):   state machine, 1/VAVG^2 feedforward, heartbeat.
+// Timer peripheral clock is 100 MHz, so period = (PRn + 1) / 100 MHz:
+//   PR1 = 999 -> 10us, PR2 = 99999 -> 1ms   (both set in MCC, not here)
+#define TMR1_TICK_US                10U
+#define TMR2_TICK_US                1000U
+#define MS_TO_T2_TICKS(ms)          ((uint32_t)(ms) * 1000UL / TMR2_TICK_US)
+
+// === Timing (1ms ticks @ 1kHz Timer2) ===
+// NOTE: before the Timer2 split these were sized for a 40us tick while Timer1 was
+// actually running at 25us, so every timeout was 0.625x its label. The values below
+// are the real durations.
+#define BROWN_IN_TIME_TICKS         MS_TO_T2_TICKS(600)     // 600ms
+#define BROWN_OUT_TIME_TICKS        MS_TO_T2_TICKS(30)      // 30ms
+#define RELAY_SETTLE_TICKS          MS_TO_T2_TICKS(50)      // 50ms
+#define SOFT_START_TICKS            MS_TO_T2_TICKS(200)     // 200ms
+#define OV_DEBOUNCE_TICKS           MS_TO_T2_TICKS(3)       // 3ms (3 consecutive samples)
+#define FAULT_COOLDOWN_TICKS        MS_TO_T2_TICKS(5000)    // 5s
 
 // === Duty Cycle Limits ===
 #define DUTY_MAX_PERCENT            95U
@@ -78,10 +90,11 @@
                                             // an out-of-band divider reading
 
 // === Feedforward Update Rate ===
-#define VAVG_UPDATE_DECIMATION      25U         // Compute 1/VAVG^2 every N Timer1 ticks (25 = 1kHz at 25kHz Timer1)
+// 1/VAVG^2 is recomputed once per Timer2 tick (1 kHz). No decimation counter is
+// needed - the 1ms tick is already the intended update rate.
 
 // === Heartbeat LED ===
-#define HEARTBEAT_PERIOD_TICKS      12500U      // Toggle every 500ms (12500 x 40us)
+#define HEARTBEAT_PERIOD_TICKS      MS_TO_T2_TICKS(500)     // Toggle every 500ms (1 Hz blink)
 
 // PWM period lookup table (integer counts at 400 MHz, before << 4 shift)
 // PG1PER = (400_000_000 / freq_hz - 1) for each frequency step

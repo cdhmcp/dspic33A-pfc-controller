@@ -56,6 +56,10 @@ void INTERRUPT_Initialize(void)
     // Priority: 1
     IPC6bits.T1IP = 1;
     
+    // T2: Timer 2 interrupt
+    // Priority: 1
+    IPC6bits.T2IP = 1;
+    
 }
 
 void INTERRUPT_Deinitialize(void)
@@ -65,4 +69,5 @@ void INTERRUPT_Deinitialize(void)
     IPC25bits.AD3CH0IP = 4;
     IPC15bits.CNCIP = 4;
     IPC6bits.T1IP = 4;
+    IPC6bits.T2IP = 4;
 }

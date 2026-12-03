@@ -3,10 +3,10 @@
 #include "pfc_params.h"
 #include "mcc_generated_files/system/pins.h"
 
-static uint16_t vavg_update_count = 0U;
-
 // ADC2 ISR: Master multiplier - computes current reference and writes DAC3
-// Runs at switching frequency (up to 500 kHz). Budget: 400 cycles at 200 MHz.
+// ADC1, ADC2 and ADC4 are all software-triggered from TMR1_TimeoutCallback
+// (AD2CH0CON1 TRG1SRC = software trigger), so this runs at the Timer1 rate -
+// 100 kHz, not the switching frequency. Budget: 2000 cycles at 200 MHz FCY.
 void __attribute__((__interrupt__, no_auto_psv)) _AD2CH0Interrupt(void)
 {
     uint16_t iac_raw  = (uint16_t)AD2CH0DATA;
@@ -38,7 +38,9 @@ void __attribute__((__interrupt__, no_auto_psv)) _AD2CH0Interrupt(void)
 }
 
 // ADC3 ISR: Current compensator output to PWM duty cycle
-// Runs at switching frequency. Maps OPA3 output linearly to PG1DC/PG5DC.
+// AD3CH0CON1 TRG1SRC = PWM1 Trigger1 (PG1TRIGA), so this is the only ADC ISR that
+// genuinely runs at the switching frequency - up to 500 kHz, a 400 cycle budget at
+// 200 MHz FCY. Maps OPA3 output linearly to PG1DC/PG5DC.
 // PG5 shares the period via MPER (MPERSEL) and is given the same duty as PG1.
 void __attribute__((__interrupt__, no_auto_psv)) _AD3CH0Interrupt(void)
 {
@@ -68,40 +70,47 @@ void __attribute__((__interrupt__, no_auto_psv)) _AD3CH0Interrupt(void)
     IFS6bits.AD3CH0IF = 0U;
 }
 
-// Timer1 callback: 40us scheduler (25kHz)
+// Timer1 callback: 10us fast tick (100 kHz)
 // Overrides the weak TMR1_TimeoutCallback defined in MCC tmr1.c.
 // The MCC ISR (_T1Interrupt) calls this and clears the interrupt flag.
+// Fast path only: capture VAVG and fire the software ADC triggers. No counters,
+// no division - everything slow lives in TMR2_TimeoutCallback below.
 void TMR1_TimeoutCallback(void)
 {
     LED_RC8_SetHigh();
-    // Read ADC4 result from previous cycle before triggering new conversions
+    // Read ADC4 result from previous cycle before triggering new conversions.
+    // VAVG is only consumed by the 1 kHz Timer2 tick, but sampling it here keeps
+    // all four software triggers in one burst and guarantees Timer2 a fresh value.
     if (AD4STATbits.CH0RDY)
     {
         g_vavg_raw = (uint16_t)AD4CH0DATA;
     }
 
-    // Trigger all software-triggered ADCs together
-    //AD2 has the ISR where all ADC values are read.  So we trigger that last
-    //Maybe need to add NOP()'s before AD2 trigger if it seems AD1 or AD4 values\\
-      are not ready by the time ADC2 ISR hits
+    // Trigger all software-triggered ADCs together.
+    // AD2 has the ISR where all ADC values are read, so we trigger that last.
+    // Maybe need to add NOP()'s before the AD2 trigger if it seems AD1 or AD4
+    // values are not ready by the time the ADC2 ISR hits.
     AD1SWTRGbits.CH0TRG = 1U;
     AD4SWTRGbits.CH0TRG = 1U;
     AD2SWTRGbits.CH0TRG = 1U;
-    
+}
 
+// Timer2 callback: 1ms slow tick (1 kHz)
+// Overrides the weak TMR2_TimeoutCallback defined in MCC tmr2.c.
+// The MCC ISR (_T2Interrupt) calls this and clears the interrupt flag.
+// Runs at priority 1, below Timer1 (3), so the 32-bit divide and the state
+// machine here can never delay the 10us fast tick. See PFC_App_Init().
+void TMR2_TimeoutCallback(void)
+{
 #if !PFC_DEBUG_MODE
-    vavg_update_count++;
-    if (vavg_update_count >= VAVG_UPDATE_DECIMATION)
+    uint32_t vavg_sq = __builtin_muluu(g_vavg_raw, g_vavg_raw) >> ADC_SHIFT;
+    if (vavg_sq < VAVG_SQ_MIN)
     {
-        vavg_update_count = 0U;
-        uint32_t vavg_sq = __builtin_muluu(g_vavg_raw, g_vavg_raw) >> ADC_SHIFT;
-        if (vavg_sq < VAVG_SQ_MIN)
-        {
-            vavg_sq = VAVG_SQ_MIN;
-        }
-        g_inv_vavg_sq = (uint16_t)(VAVG_SQ_NUMERATOR / (vavg_sq + 1U));
+        vavg_sq = VAVG_SQ_MIN;
     }
+    g_inv_vavg_sq = (uint16_t)(VAVG_SQ_NUMERATOR / (vavg_sq + 1U));
 #endif
 
     PFC_StateMachine_Tick();
+    LED_RD0_Toggle();
 }

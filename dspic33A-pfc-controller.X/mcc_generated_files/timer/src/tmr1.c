@@ -64,8 +64,8 @@ void TMR1_Initialize (void)
     T1CON = 0x0UL;
     //TMR 0x0; 
     TMR1 = 0x0UL;
-    //Period 0.025 ms; Frequency 100,000,000 Hz; PR 2499; 
-    PR1 = 0x9C3UL;
+    //Period 0.01 ms; Frequency 100,000,000 Hz; PR 999; 
+    PR1 = 0x3E7UL;
     
     TMR1_TimeoutCallbackRegister(&TMR1_TimeoutCallback);
 

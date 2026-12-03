@@ -174,9 +174,14 @@ void PFC_App_Init(void)
     //A2 silicon does not have this issue.
     UREFCONbits.OUTSEL = 1U;
 
-    // Adjust interrupt priorities: ADC2 > ADC3 > Timer1
+    // Adjust interrupt priorities: ADC2 (6) > ADC3 (5) > Timer1 (3) > Timer2 (1).
+    // Timer1 must sit above Timer2 so the 1ms slow tick (1/VAVG^2 divide + state
+    // machine) cannot delay the 10us fast tick - at equal priority Timer1 could not
+    // preempt it. MCC leaves both timers at 1; Timer2 keeps that (priority 0 is not
+    // usable, it disables the interrupt).
     IPC22bits.AD2CH0IP = 6U;
     IPC25bits.AD3CH0IP = 5U;
+    IPC6bits.T1IP      = 3U;
 
     // Prime ADC4 CH0 pipeline
     AD4SWTRGbits.CH0TRG = 1U;
@@ -188,7 +193,9 @@ void PFC_App_Init(void)
     OPA3_UnityGainEnable(true);
     g_pfc_running = 1U;
     g_pfc_state = PFC_STATE_DEBUG;
-    g_inv_vavg_sq = VAVG_SQ_NUMERATOR;  // Unity gain until Timer1 computes live value
+    // Debug mode compiles the 1/VAVG^2 computation out of TMR2_TimeoutCallback
+    // entirely, so the feedforward stays at this fixed unity gain for the whole run.
+    g_inv_vavg_sq = VAVG_SQ_NUMERATOR;
     g_duty_max_int = duty_max_target;
     PG1F1PCI2 = 0x0UL;
     PG1IOCON2bits.OVRDAT = 0U;
@@ -233,7 +240,7 @@ static void PFC_EnterFault(pfc_fault_code_t code)
     state_counter = 0U;
 }
 
-// === State Machine (called from Timer1 ISR every 40us) ===
+// === State Machine (called from Timer2 ISR every 1ms) ===
 void PFC_StateMachine_Tick(void)
 {
 
@@ -242,7 +249,7 @@ void PFC_StateMachine_Tick(void)
     if (heartbeat_counter >= HEARTBEAT_PERIOD_TICKS)
     {
         heartbeat_counter = 0U;
-        LED_RD0_Toggle();
+        //LED_RD0_Toggle();
     }
 
 

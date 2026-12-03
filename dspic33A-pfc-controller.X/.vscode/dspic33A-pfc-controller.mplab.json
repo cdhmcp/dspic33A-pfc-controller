@@ -233,7 +233,8 @@
                 "mcc_generated_files/cmp/src/cmp1.c",
                 "mcc_generated_files/cmp/src/cmp3.c",
                 "mcc_generated_files/system/src/reset.c",
-                "mcc_generated_files/timer/src/tmr1.c"
+                "mcc_generated_files/timer/src/tmr1.c",
+                "mcc_generated_files/timer/src/tmr2.c"
             ],
             "encoding": "ISO-8859-1"
         }
