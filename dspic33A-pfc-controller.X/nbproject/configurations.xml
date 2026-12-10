@@ -17,6 +17,7 @@
           <itemPath>mcc_generated_files/adc/adc2.h</itemPath>
         </logicalFolder>
         <logicalFolder name="cmp" displayName="cmp" projectFiles="true">
+          <itemPath>mcc_generated_files/cmp/cmp1.h</itemPath>
           <itemPath>mcc_generated_files/cmp/cmp3.h</itemPath>
           <itemPath>mcc_generated_files/cmp/cmp_interface.h</itemPath>
           <itemPath>mcc_generated_files/cmp/cmp_types.h</itemPath>
@@ -53,12 +54,18 @@
           <itemPath>mcc_generated_files/timer/tmr2.h</itemPath>
           <itemPath>mcc_generated_files/timer/timer_interface.h</itemPath>
         </logicalFolder>
+        <logicalFolder name="uart" displayName="uart" projectFiles="true">
+          <itemPath>mcc_generated_files/uart/uart1.h</itemPath>
+          <itemPath>mcc_generated_files/uart/uart_interface.h</itemPath>
+          <itemPath>mcc_generated_files/uart/uart_types.h</itemPath>
+        </logicalFolder>
         <logicalFolder name="f1" displayName="uref" projectFiles="true">
           <itemPath>mcc_generated_files/uref/uref.h</itemPath>
         </logicalFolder>
       </logicalFolder>
       <itemPath>pfc_app.h</itemPath>
       <itemPath>pfc_params.h</itemPath>
+      <itemPath>pfc_trace.h</itemPath>
     </logicalFolder>
     <logicalFolder name="ExternalFiles"
                    displayName="Important Files"
@@ -86,6 +93,7 @@
         </logicalFolder>
         <logicalFolder name="cmp" displayName="cmp" projectFiles="true">
           <logicalFolder name="src" displayName="src" projectFiles="true">
+            <itemPath>mcc_generated_files/cmp/src/cmp1.c</itemPath>
             <itemPath>mcc_generated_files/cmp/src/cmp3.c</itemPath>
           </logicalFolder>
         </logicalFolder>
@@ -121,6 +129,11 @@
             <itemPath>mcc_generated_files/timer/src/tmr2.c</itemPath>
           </logicalFolder>
         </logicalFolder>
+        <logicalFolder name="uart" displayName="uart" projectFiles="true">
+          <logicalFolder name="src" displayName="src" projectFiles="true">
+            <itemPath>mcc_generated_files/uart/src/uart1.c</itemPath>
+          </logicalFolder>
+        </logicalFolder>
         <logicalFolder name="f1" displayName="uref" projectFiles="true">
           <logicalFolder name="f1" displayName="src" projectFiles="true">
             <itemPath>mcc_generated_files/uref/src/uref.c</itemPath>
@@ -130,6 +143,7 @@
       <itemPath>main.c</itemPath>
       <itemPath>pfc_app.c</itemPath>
       <itemPath>pfc_isr.c</itemPath>
+      <itemPath>pfc_trace.c</itemPath>
     </logicalFolder>
   </logicalFolder>
   <sourceRootList>

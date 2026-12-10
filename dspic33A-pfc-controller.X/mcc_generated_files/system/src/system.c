@@ -47,6 +47,7 @@
 #include "../../pwm_hs/pwm.h"
 #include "../../timer/tmr1.h"
 #include "../../timer/tmr2.h"
+#include "../../uart/uart1.h"
 #include "../../uref/uref.h"
 #include "../interrupt.h"
 
@@ -68,6 +69,7 @@ void SYSTEM_Initialize(void)
     PWM_Initialize();
     TMR1_Initialize();
     TMR2_Initialize();
+    UART1_Initialize();
     UREF_Initialize();
     INTERRUPT_GlobalEnable();
     INTERRUPT_Initialize();

@@ -5,7 +5,66 @@
 
 // === Debug Mode ===
 // Set to 1 to bypass state machine and test multiplier output on DAC3 and PWM output
-#define PFC_DEBUG_MODE              1U
+#define PFC_DEBUG_MODE              0U
+
+// === Serial Trace (Curiosity Nano CDC, UART1 TX on RC10) ===
+// Program-flow trace to the on-board debugger's virtual COM port. Full message
+// catalogue, terminal setup and the DTR gotcha: docs/serial-trace.md.
+//
+// Deliberately NOT named PFC_DEBUG_* - PFC_DEBUG_MODE above means "bypass the
+// state machine and force test values", which is a far more dangerous switch.
+// Two knobs with DEBUG in the name would be an easy and expensive mix-up.
+//
+//   0 = compiled out entirely (every call site becomes ((void)0))
+//   1 = boot banner/summary, state transitions, faults
+//   2 = adds telemetry, pre-bias sweep detail, soft-start ramp progress
+//
+// Guarded so a build can override it with -DPFC_TRACE_LEVEL=n without editing
+// this file - which is how the level matrix in docs/serial-trace.md is checked.
+#ifndef PFC_TRACE_LEVEL
+#define PFC_TRACE_LEVEL             1U
+#endif
+
+// Baud rate is configured in MCC (115200), NOT here - one place only, so these
+// cannot disagree. 115200 8N1 = 11.5 bytes per 1ms Timer2 tick of budget; see
+// the bandwidth table in docs/serial-trace.md. Nothing may print every tick.
+#define PFC_TRACE_TXBUF_SIZE        512U    // character ring, power of two
+#define PFC_TRACE_EVTQ_SIZE         16U     // event records, power of two
+
+// Formatting work done per TRACE_Service() call, so one pass through the main
+// loop cannot be monopolised by a burst of queued events.
+#define PFC_TRACE_EVT_PER_SERVICE   4U
+
+// A line is only formatted when at least this much ring space is free, so the
+// terminal never receives a half-line. Must exceed the longest single event's
+// output plus a status-line erase: the worst case is TRACE_ID_PREBIAS_TOP's two
+// lines (~101 bytes) preceded by a StatusClear() (~57), so 192 covers it with
+// margin. Those two cannot currently coincide - leaving RUNNING always emits a
+// STATE line first, which clears the status - but sizing the buffer so the
+// argument is unnecessary is worth 64 bytes of a 512-byte ring.
+#define PFC_TRACE_LINE_RESERVE      192U
+
+// Verbose-only rates, derived from the Timer2 tick like every other timing
+// constant here. Telemetry at 5 Hz is ~60 bytes/line = 0.3 bytes/ms.
+#define PFC_TRACE_TELEM_TICKS       MS_TO_T2_TICKS(200)     // 5 Hz in RUNNING/DEBUG
+#define PFC_TRACE_SS_TICKS          MS_TO_T2_TICKS(20)      // soft-start ramp samples
+
+// Telemetry rendering.
+//   1 = the RUN line rewrites itself in place using a bare CR, so the boot
+//       banner and the state transitions stay on screen with one live line
+//       updating below them. Needs a terminal at least 56 columns wide.
+//   0 = one scrolling line per sample. At 5 Hz the banner is off a 24-line
+//       terminal in ~3 s, so you need the terminal's scrollback to see it.
+// Only steady-state telemetry is affected. The pre-bias sweep and soft-start
+// ramp lines always scroll - those are sequences you read back, not values you
+// watch, and they cannot coincide with telemetry anyway (it only runs in
+// RUNNING/DEBUG).
+//
+// Guarded like PFC_TRACE_LEVEL so a build can override it with
+// -DPFC_TRACE_STATUS_LINE=0 without editing this file.
+#ifndef PFC_TRACE_STATUS_LINE
+#define PFC_TRACE_STATUS_LINE       1U
+#endif
 
 // === System Clocks ===
 #define FCY                         200000000UL
@@ -25,7 +84,44 @@
 // === Voltage Thresholds (12-bit ADC counts, tune to actual divider ratios) ===
 #define VAVG_BROWN_IN_THRESHOLD     750U
 #define VAVG_BROWN_OUT_THRESHOLD    600U
+// NOTE: ADC1 CH0 reads OPA1's *output* - an inverting, RC-compensated error
+// signal, not Vout. Under that polarity a railed-high reading means Vout is far
+// BELOW target, so this comparison behaves as an undervoltage trip labelled as
+// overvoltage. Pre-existing and unverified since 2026-07-10; see the
+// "OV detection polarity" section of docs/vref-softstart-prebias.md for the
+// bench test that settles it. Deliberately left alone here.
 #define VOUT_OV_THRESHOLD           3750U
+
+// === Output Voltage Setpoint (DAC1 -> UREF -> OPA1(+)) ===
+// OPA1's (+) input used to be hard-wired to AVDD/2. It is now driven by DAC1
+// through UREF (UREFCON.INSEL = DAC1, AMP1CON1.REFEN = 1), so the regulated bus
+// voltage is a software value and the state machine can ramp it.
+//
+// PLACEHOLDERS - measure the real divider and AVDD on the bench and retune.
+// Chosen so VREF_DAC_FINAL lands near 2048, reproducing the AVDD/2 reference
+// that was hard-wired to OPA1(+) before this change, i.e. this commit does not
+// move the regulation point until these are updated to the real hardware.
+#define VOUT_TARGET_MV              400000UL    // regulated bus voltage, mV
+#define VOUT_DIV_UPPER_OHM          2400000UL   // divider top leg (bus side)
+#define VOUT_DIV_LOWER_OHM          10000UL     // divider bottom leg (OPA1(-) side)
+#define DAC_REF_MV                  3300UL      // AVDD = DAC full-scale reference
+
+// Vfb at the target bus voltage = VOUT_TARGET_MV * LOWER / (UPPER + LOWER),
+// and the DAC code that reproduces it = Vfb * 4096 / DAC_REF_MV.
+// Both are compile-time constant, so the 64-bit intermediate costs nothing at
+// runtime. It is needed: the naive 32-bit ordering overflows, as
+// 400000 * 10000 = 4e9 is above UINT32_MAX.
+#define VOUT_FB_MV_AT_TARGET \
+    ((unsigned long long)VOUT_TARGET_MV * VOUT_DIV_LOWER_OHM \
+        / ((unsigned long long)VOUT_DIV_UPPER_OHM + VOUT_DIV_LOWER_OHM))
+#define VREF_DAC_FINAL \
+    ((uint16_t)(VOUT_FB_MV_AT_TARGET * 4096ULL / DAC_REF_MV))
+
+// Catches an inconsistent divider / target / AVDD entry at build time rather
+// than as a silently wrong regulation point on the bench.
+_Static_assert(VREF_DAC_FINAL >= DAC_MIN_VALUE && VREF_DAC_FINAL <= DAC_MAX_VALUE,
+               "VREF_DAC_FINAL outside the DAC's guaranteed-proportional range "
+               "- check VOUT_TARGET_MV / VOUT_DIV_*_OHM / DAC_REF_MV");
 
 // === Scheduler Tick Rates ===
 // Timer1 (10us / 100 kHz): ADC software triggers + VAVG capture only - no counters.
@@ -52,8 +148,44 @@
 #define DUTY_MIN_DEFAULT            0U
 #define DUTY_HEADROOM_COUNTS        200U
 
+// === Pre-Bias Detection ===
+// Runs with PWM off, before soft-start. OPA1 is an inverting amp, so while the
+// output-bulk divider sits above the setpoint its output is pinned at its low
+// rail; it swings up once the swept setpoint overtakes the real bus voltage.
+// That crossing is the pre-charge level expressed in DAC counts.
+// Worst-case sweep time = (VREF_DAC_FINAL / STEP) * SETTLE_TICKS, so with the
+// values below and VREF_DAC_FINAL ~2060 that is 33 steps * 10ms = ~330ms.
+#define PREBIAS_SWEEP_STEP          64U     // DAC counts per step
+#define PREBIAS_SETTLE_TICKS        MS_TO_T2_TICKS(10)  // per step; must exceed OPA1
+                                            // comp-network settling or the sweep
+                                            // outruns the amp and OVERestimates
+#define PREBIAS_BACKOFF_STEPS       1U      // back off after the crossing, so the
+                                            // result always errs low (safe side)
+
+// PREBIAS_RAIL_EXIT_COUNTS is the one constant here that needs a real bench
+// measurement: OPA1's low rail is not 0V. Read AD1CH0DATA with the setpoint at 0
+// and the bus charged, then set this to roughly 2-3x that reading.
+// Err LOW. Too low exits the sweep early -> setpoint below the real Vout -> zero
+// demand, which is safe. Too high exits late -> setpoint above Vout -> a current
+// demand step the instant PWM is enabled.
+#define PREBIAS_RAIL_EXIT_COUNTS    400U    // ADC1 counts meaning "off the low rail"
+
 // === Soft-Start ===
-#define SOFT_START_DUTY_INITIAL     100U        // Integer PWM counts (~2.5% at 100kHz)
+// The duty-cycle clamp no longer ramps - the Vref ramp owns soft-start, since it
+// controls where the loop is regulating to rather than just how hard it may
+// push. SOFT_START_TICKS below is the Vref ramp duration.
+// A 16.16 accumulator is used instead of a flat integer step so the duration is
+// exact from any start point: the pre-bias level varies run to run, and the old
+// flat-step duty ramp truncated (see docs-not-tracked/timer2-slow-task-migration.md
+// section 5, where the 500 kHz case stretched 200ms -> ~250ms).
+#define VREF_RAMP_FRAC_BITS         16U
+
+// Backstop on the ramp. vref_ramp_inc is an integer division, so a pre-bias
+// detected very close to VREF_DAC_FINAL - or PREBIAS_BACKOFF_STEPS set to 0 -
+// can make it 0 and strand SOFT_START forever with PWM live and the duty clamp
+// already at maximum. On expiry the setpoint snaps to final and the state
+// machine moves on. Reaching this means the ramp arithmetic needs a look.
+#define SOFT_START_TIMEOUT_TICKS    (SOFT_START_TICKS * 2UL)
 
 // === Frequency Selection ===
 // 12-bit ADC range (0-4095) divided into 20 positions

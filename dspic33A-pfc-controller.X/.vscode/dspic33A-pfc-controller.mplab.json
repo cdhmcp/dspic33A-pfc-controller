@@ -200,43 +200,154 @@
         {
             "name": "Project files",
             "files": [
-                "Makefile",
-                "mcc_generated_files/adc/**/*",
-                "mcc_generated_files/cmp/**/*",
-                "mcc_generated_files/opa/**/*",
-                "mcc_generated_files/pwm_hs/**/*",
-                "mcc_generated_files/system/**/*",
-                "mcc_generated_files/timer/**/*",
-                "mcc_generated_files/uref/**/*",
-                "*.c",
-                "*.h",
-                "*.mc3",
-                "mcc_generated_files/pwm_hs/src/pwm.c",
-                "mcc_generated_files/uref/src/uref.c",
-                "mcc_generated_files/opa/src/opa2.c",
-                "mcc_generated_files/opa/src/opa3.c",
-                "mcc_generated_files/opa/src/opa1.c",
-                "mcc_generated_files/system/src/dmt_asm.s",
-                "mcc_generated_files/system/src/dmt.c",
-                "mcc_generated_files/adc/src/adc1.c",
-                "mcc_generated_files/adc/src/adc3.c",
-                "mcc_generated_files/adc/src/adc4.c",
-                "mcc_generated_files/adc/src/adc2.c",
-                "mcc_generated_files/system/src/clock.c",
-                "mcc_generated_files/system/src/config_bits.c",
-                "mcc_generated_files/system/src/where_was_i.s",
-                "mcc_generated_files/system/src/interrupt.c",
-                "mcc_generated_files/system/src/traps.c",
-                "main.c",
-                "mcc_generated_files/system/src/system.c",
-                "mcc_generated_files/system/src/pins.c",
-                "mcc_generated_files/cmp/src/cmp1.c",
-                "mcc_generated_files/cmp/src/cmp3.c",
-                "mcc_generated_files/system/src/reset.c",
-                "mcc_generated_files/timer/src/tmr1.c",
-                "mcc_generated_files/timer/src/tmr2.c"
-            ],
-            "encoding": "ISO-8859-1"
+                {
+                    "include": "Makefile",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/adc/**/*",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/cmp/**/*",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/opa/**/*",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/pwm_hs/**/*",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/**/*",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/timer/**/*",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/uref/**/*",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "*.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "*.h",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "*.mc3",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/pwm_hs/src/pwm.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/uref/src/uref.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/opa/src/opa2.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/opa/src/opa3.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/opa/src/opa1.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/src/dmt_asm.s",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/src/dmt.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/adc/src/adc1.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/adc/src/adc3.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/adc/src/adc4.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/adc/src/adc2.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/src/clock.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/src/config_bits.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/src/where_was_i.s",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/src/interrupt.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/src/traps.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "main.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/src/system.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/src/pins.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/cmp/src/cmp1.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/cmp/src/cmp3.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/system/src/reset.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/timer/src/tmr1.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/timer/src/tmr2.c",
+                    "encoding": "ISO-8859-1"
+                },
+                {
+                    "include": "mcc_generated_files/uart/src/uart1.c",
+                    "encoding": "ISO-8859-1"
+                },
+                "mcc_generated_files/uart/uart1.h",
+                "mcc_generated_files/uart/uart_types.h",
+                "mcc_generated_files/uart/uart_interface.h"
+            ]
         }
     ]
 }
