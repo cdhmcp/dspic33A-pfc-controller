@@ -491,6 +491,11 @@ no longer be a configured register.
 
 ## 10. Reproducing this on another project
 
+> For the *same* project on another machine — handing this work to someone who cannot
+> pull from this repo — use `docs/serial-trace-migration.md` instead. It covers the
+> generated-vs-hand-written split, the exact edits, and the verification steps. The list
+> below is for porting the idea to a different project.
+
 1. Read the board's user guide for the CDC pin pair. **Do not assume** — it differs
    per Curiosity Nano. Look for "On-Board Debugger Connections".
 2. Add the UART module in MCC at 115200 8N1 polling. Map **both** TX and RX and enable
