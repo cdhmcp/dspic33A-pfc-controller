@@ -423,7 +423,11 @@ void TRACE_Banner(void)
                  (unsigned int)PFC_TRACE_LEVEL);
 #if PFC_DEBUG_MODE
     TracePrintfB("*** PFC_DEBUG_MODE=1: state machine BYPASSED, PWM duty driven\n");
-    TracePrintfB("*** straight from OPA3/ADC3. No soft-start, no pre-bias, no faults.\n");
+    TracePrintfB("*** straight from OPA3/ADC3. No soft-start, no pre-bias.\n");
+    // Deliberately not "no faults" any more: the frequency-select fault runs
+    // before the state machine is bypassed and can still abort startup, and
+    // dead time plus 1/VAVG^2 now come from real hardware in this mode too.
+    TracePrintfB("*** freq/dtime/vavg are REAL. Overcurrent PCI is DISARMED.\n");
 #if PFC_OPAMP_FOLLOWER_MODE
     // Worth a banner line of its own: in this mode verr is a constant, so the
     // multiplier tracks IAC alone and RA2 reads back the DAC1 setpoint rather
@@ -469,50 +473,6 @@ void TRACE_InitSummary(uint16_t freq_idx, uint16_t period_int,
 void TRACE_InitFault(uint16_t fault_code)
 {
     TracePrintfB("INIT FAULT: %s - startup aborted\n", FaultName(fault_code));
-}
-
-void TRACE_FreqDividerCheck(uint16_t adc_counts, uint16_t forced_idx)
-{
-    // Same band arithmetic as PFC_FreqSelect_Read(), duplicated rather than
-    // shared because that function also consumes SW0 and returns a value the
-    // caller is expected to act on. Here the result is purely informational,
-    // so a read-only re-decode keeps the two uses from entangling.
-    int16_t decoded = -1;
-    for (uint8_t i = 0U; i < FREQ_SELECT_POSITIONS; i++)
-    {
-        uint16_t center = (uint16_t)(FREQ_BAND_OFFSET + ((uint16_t)i * FREQ_BAND_SPACING));
-        uint16_t low  = (center > FREQ_BAND_HALF_WIDTH)
-                            ? (uint16_t)(center - FREQ_BAND_HALF_WIDTH) : 0U;
-        uint16_t high = (uint16_t)(center + FREQ_BAND_HALF_WIDTH);
-
-        if ((adc_counts >= low) && (adc_counts <= high))
-        {
-            decoded = (int16_t)i;
-            break;
-        }
-    }
-
-    if (decoded < 0)
-    {
-        // Not a failure here - debug mode does not use this value - but it is
-        // what would abort startup in a normal build, so say so plainly.
-        TracePrintfB("freqdiv: %u counts = GUARD BAND (would fault a normal build)\n",
-                     (unsigned int)adc_counts);
-    }
-    else
-    {
-        TracePrintfB("freqdiv: %u counts = idx %u (%u kHz)\n",
-                     (unsigned int)adc_counts,
-                     (unsigned int)decoded,
-                     (unsigned int)(FREQ_BASE_KHZ
-                                    + ((uint32_t)decoded * FREQ_STEP_KHZ)));
-    }
-
-    if ((decoded < 0) || ((uint16_t)decoded != forced_idx))
-    {
-        TracePrintfB("freqdiv: NOTE debug mode is forcing idx %u instead\n",
-                     (unsigned int)forced_idx);
-    }
 }
 
 // === Main loop: drain, format, pump ===

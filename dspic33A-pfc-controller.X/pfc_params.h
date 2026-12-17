@@ -4,7 +4,20 @@
 #include <stdint.h>
 
 // === Debug Mode ===
-// Set to 1 to bypass state machine and test multiplier output on DAC3 and PWM output
+// Set to 1 to bypass the state machine and park in PFC_STATE_DEBUG with the
+// multiplier and PWM live, so DAC3 and the duty cycle can be exercised without
+// soft-start, pre-bias or the fault states.
+//
+// What debug mode does NOT substitute any more: frequency select, dead time and
+// the 1/VAVG^2 feedforward all read real hardware in every build, because those
+// resistor dividers and the VAVG RC network are populated on the bench. Forcing
+// them meant the dividers were never validated and the frequency fault path was
+// never exercised. Holding SW0 (RC3) at reset still overrides the frequency to
+// FREQ_DEBUG_INDEX - that lives in PFC_FreqSelect_Read(), not here.
+//
+// Still substituted in debug mode: the state machine is bypassed, Vref is parked
+// at VREF_DAC_FINAL, the op amps follow PFC_OPAMP_FOLLOWER_MODE below, and
+// PG1F1PCI2 is zeroed - so there is NO hardware overcurrent protection.
 #define PFC_DEBUG_MODE              1U
 
 // === Op-Amp Follower Mode (bench bring-up only) ===
@@ -250,7 +263,10 @@ _Static_assert(VREF_DAC_FINAL >= DAC_MIN_VALUE && VREF_DAC_FINAL <= DAC_MAX_VALU
 #define FREQ_BAND_OFFSET            102U
 #define FREQ_BASE_KHZ               25U
 #define FREQ_STEP_KHZ               25U
-#define FREQ_DEBUG_INDEX            3U          // Debug override frequency (index into table, 3 = 100kHz)
+// SW0 (RC3) held at reset overrides the divider to this index - the escape
+// hatch for a suspect or out-of-band divider. No longer tied to PFC_DEBUG_MODE,
+// which reads the real divider like every other build.
+#define FREQ_DEBUG_INDEX            3U          // index into pg1per_table, 3 = 100 kHz
 
 // === Dead-Time Selection ===
 // Two resistor dividers select dead time independently: ADC4 CH2 sets PWM1,

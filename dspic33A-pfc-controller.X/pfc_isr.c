@@ -108,14 +108,21 @@ void TMR1_TimeoutCallback(void)
 // machine here can never delay the 10us fast tick. See PFC_App_Init().
 void TMR2_TimeoutCallback(void)
 {
-#if !PFC_DEBUG_MODE
+    // The 1/VAVG^2 feedforward runs in every build now that the VAVG RC network
+    // is populated. Debug mode used to compile this out and pin g_inv_vavg_sq at
+    // VAVG_SQ_NUMERATOR (32767) instead - a fixed unity gain roughly 600x the
+    // real term at a nominal 1581-count VAVG, which with the multiplier scaler
+    // in place would peg DAC3 at its clamp and hide any VAVG behaviour entirely.
+    //
+    // NOTE the VAVG_SQ_MIN floor makes the feedforward FLAT below ~1024 counts
+    // (0.825 V): (1024^2) >> 12 == 256 == VAVG_SQ_MIN exactly. Keep VAVG above
+    // that on the bench or 1/VAVG^2 looks broken when it is only clamped.
     uint32_t vavg_sq = __builtin_muluu(g_vavg_raw, g_vavg_raw) >> ADC_SHIFT;
     if (vavg_sq < VAVG_SQ_MIN)
     {
         vavg_sq = VAVG_SQ_MIN;
     }
     g_inv_vavg_sq = (uint16_t)(VAVG_SQ_NUMERATOR / (vavg_sq + 1U));
-#endif
 
     PFC_StateMachine_Tick();
     LED_RD0_Toggle();

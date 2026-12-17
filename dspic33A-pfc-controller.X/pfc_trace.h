@@ -56,11 +56,6 @@ void TRACE_InitSummary(uint16_t freq_idx, uint16_t period_int,
                        uint16_t dt1, uint16_t dt5, uint16_t vref_final);
 void TRACE_InitFault(uint16_t fault_code);
 
-// Debug-mode only: report what the RB10 frequency divider actually reads, and
-// which band it decodes to, alongside the index debug mode forced instead.
-// Lets a bench session validate the divider without handing it control.
-void TRACE_FreqDividerCheck(uint16_t adc_counts, uint16_t forced_idx);
-
 // --- Main loop: drain the event queue, format, feed the UART. Never blocks. ---
 void TRACE_Service(void);
 
@@ -75,7 +70,6 @@ void TRACE_Event(uint8_t id, uint16_t w0, uint16_t w1,
 #define TRACE_Banner()                      ((void)0)
 #define TRACE_InitSummary(a_,b_,c_,d_,e_)   ((void)0)
 #define TRACE_InitFault(c_)                 ((void)0)
-#define TRACE_FreqDividerCheck(a_,f_)       ((void)0)
 #define TRACE_Service()                     ((void)0)
 #define TRACE_EVT(...)                      ((void)0)
 

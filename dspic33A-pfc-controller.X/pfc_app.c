@@ -51,9 +51,7 @@ static int8_t PFC_FreqSelect_Read(void);
 static void   PFC_EnterFault(pfc_fault_code_t code);
 static void   PFC_Vref_Set(uint16_t code);
 static void   PFC_PwmEnable(void);
-#if !PFC_DEBUG_MODE
 static uint16_t PFC_DeadTime_Decode(uint16_t adc_val);
-#endif
 
 // === Output Voltage Setpoint ===
 // Writes the OPA1 reference via DAC1 -> UREF. Uses the generated
@@ -127,7 +125,6 @@ static int8_t PFC_FreqSelect_Read(void)
 }
 
 // === Dead-Time Selection ===
-#if !PFC_DEBUG_MODE
 // Maps a dead-time divider reading to a PGxDT register value.
 // Band 0 (lowest voltage) = 100ns, band 9 = 10ns. A reading that falls in a
 // guard band between positions returns the 100ns default rather than faulting,
@@ -161,7 +158,6 @@ static uint16_t PFC_DeadTime_Decode(uint16_t adc_val)
 
     return DT_COUNTS_DEFAULT;
 }
-#endif
 
 // === Initialization ===
 void PFC_App_Init(void)
@@ -208,18 +204,6 @@ void PFC_App_Init(void)
     // setpoint on OPA1(+) before any of the code below runs. Zero it first.
     PFC_Vref_Set(0U);
 
-#if PFC_DEBUG_MODE
-    int8_t freq_index = (int8_t)FREQ_DEBUG_INDEX;
-
-    // Debug mode forces the frequency, so the RB10 divider is never consulted
-    // and a miswired or mis-valued one would go unnoticed. Read it anyway and
-    // report both numbers: the decode is a pure function of the ADC result, so
-    // this observes the divider without letting it change any behaviour.
-    // PFC_FreqSelect_Read() also consumes SW0, which is why it is not reused.
-    AD4SWTRGbits.CH1TRG = 1U;
-    while (!AD4STATbits.CH1RDY) { }
-    TRACE_FreqDividerCheck((uint16_t)AD4CH1DATA, (uint16_t)freq_index);
-#else
     int8_t freq_index = PFC_FreqSelect_Read();
 
     if (freq_index < 0)
@@ -232,7 +216,6 @@ void PFC_App_Init(void)
         TRACE_InitFault((uint16_t)PFC_FAULT_FREQ_SELECT);
         return;
     }
-#endif
 
     uint16_t period_int = pg1per_table[freq_index];
     uint32_t period_reg = (uint32_t)period_int << 4;
@@ -248,11 +231,7 @@ void PFC_App_Init(void)
     PG1TRIGA = trig_point;
 
     // Dead time, set independently per generator from its own resistor divider.
-    // Debug mode skips the reads and uses the 100ns default.
-#if PFC_DEBUG_MODE
-    uint16_t dt_pwm1 = DT_COUNTS_DEFAULT;
-    uint16_t dt_pwm5 = DT_COUNTS_DEFAULT;
-#else
+
     AD4SWTRGbits.CH2TRG = 1U;
     while (!AD4STATbits.CH2RDY) { }
     uint16_t dt_pwm1 = PFC_DeadTime_Decode((uint16_t)AD4CH2DATA);
@@ -260,7 +239,6 @@ void PFC_App_Init(void)
     AD4SWTRGbits.CH3TRG = 1U;
     while (!AD4STATbits.CH3RDY) { }
     uint16_t dt_pwm5 = PFC_DeadTime_Decode((uint16_t)AD4CH3DATA);
-#endif
 
     // DTH and DTL get the same value: symmetric dead time on both edges.
     // Written while both generators are off, so PGxSTAT.UPDATE is clear.
@@ -341,9 +319,7 @@ void PFC_App_Init(void)
     // handoff out of INIT is logged explicitly here and in the #else below.
     TRACE_EVT((uint8_t)TRACE_ID_STATE, (uint16_t)PFC_STATE_INIT,
               (uint16_t)PFC_STATE_DEBUG, 0U, 0U, 0U);
-    // Debug mode compiles the 1/VAVG^2 computation out of TMR2_TimeoutCallback
-    // entirely, so the feedforward stays at this fixed unity gain for the whole run.
-    g_inv_vavg_sq = VAVG_SQ_NUMERATOR;
+
     g_duty_max_int = duty_max_target;
     PG1F1PCI2 = 0x0UL;
     PG1IOCON2bits.OVRDAT = 0U;
