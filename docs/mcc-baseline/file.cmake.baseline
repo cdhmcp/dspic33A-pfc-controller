@@ -1,0 +1,59 @@
+# The following variables contains the files used by the different stages of the build process.
+set(dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_assemble
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/system/src/dmt_asm.s"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/system/src/where_was_i.s")
+set_source_files_properties(${dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_assemble} PROPERTIES LANGUAGE ASM)
+
+# For assembly files, add "." to the include path for each file so that .include with a relative path works
+foreach(source_file ${dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_assemble})
+        set_source_files_properties(${source_file} PROPERTIES INCLUDE_DIRECTORIES "$<PATH:NORMAL_PATH,$<PATH:REMOVE_FILENAME,${source_file}>>")
+endforeach()
+
+set(dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_assemblePreproc)
+set_source_files_properties(${dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_assemblePreproc} PROPERTIES LANGUAGE ASM)
+
+# For assembly files, add "." to the include path for each file so that .include with a relative path works
+foreach(source_file ${dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_assemblePreproc})
+        set_source_files_properties(${source_file} PROPERTIES INCLUDE_DIRECTORIES "$<PATH:NORMAL_PATH,$<PATH:REMOVE_FILENAME,${source_file}>>")
+endforeach()
+
+set(dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_compile
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../main.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/adc/src/adc1.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/adc/src/adc2.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/adc/src/adc3.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/adc/src/adc4.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/cmp/src/cmp1.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/cmp/src/cmp3.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/opa/src/opa1.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/opa/src/opa2.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/opa/src/opa3.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/pwm_hs/src/pwm.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/system/src/clock.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/system/src/config_bits.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/system/src/dmt.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/system/src/interrupt.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/system/src/pins.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/system/src/reset.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/system/src/system.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/system/src/traps.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/timer/src/tmr1.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/timer/src/tmr2.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/uart/src/uart1.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../mcc_generated_files/uref/src/uref.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../pfc_app.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../pfc_isr.c"
+    "${CMAKE_CURRENT_SOURCE_DIR}/../../../pfc_trace.c")
+set_source_files_properties(${dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_compile} PROPERTIES LANGUAGE C)
+set(dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_compile_cpp)
+set_source_files_properties(${dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_compile_cpp} PROPERTIES LANGUAGE CXX)
+set(dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_link)
+set(dspic33A_pfc_controller_default_default_XC_DSC_FILE_TYPE_bin2hex)
+set(dspic33A_pfc_controller_default_image_name "default.elf")
+set(dspic33A_pfc_controller_default_image_base_name "default")
+
+# The output directory of the final image.
+set(dspic33A_pfc_controller_default_output_dir "${CMAKE_CURRENT_SOURCE_DIR}/../../../out/dspic33A-pfc-controller")
+
+# The full path to the final image.
+set(dspic33A_pfc_controller_default_full_path_to_image ${dspic33A_pfc_controller_default_output_dir}/${dspic33A_pfc_controller_default_image_name})

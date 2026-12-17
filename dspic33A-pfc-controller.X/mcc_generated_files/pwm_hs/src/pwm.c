@@ -171,8 +171,8 @@ void PWM_Initialize (void)
     PG5EVT2 = 0x0UL;
     // BPSEL PWM Generator 1; AQSS None; AQPS Not inverted; TERM Manual Terminate; TSYNCDIS PWM EOC; TQSS None; TQPS Not inverted; LATMOD disabled; SWPCIM PCI acceptance logic; SWPCI Drives '0'; ACP Level-sensitive; TERMPS disabled; PPS Not inverted; PSYNC disabled; SWTERM disabled; BPEN disabled; 
     PG5F1PCI1 = 0x0UL;
-    // PSS 0; 
-    PG5F1PCI2 = 0x0UL;
+    // PSS 1073741824; 
+    PG5F1PCI2 = 0x40000000UL;
     // BPSEL PWM Generator 1; AQSS None; AQPS Not inverted; TERM Manual Terminate; TSYNCDIS PWM EOC; TQSS None; TQPS Not inverted; LATMOD disabled; SWPCIM PCI acceptance logic; SWPCI Drives '0'; ACP Level-sensitive; TERMPS disabled; PPS Not inverted; PSYNC disabled; SWTERM disabled; BPEN disabled; 
     PG5F2PCI1 = 0x0UL;
     // PSS 0; 

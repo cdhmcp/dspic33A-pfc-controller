@@ -41,8 +41,8 @@
 void INTERRUPT_Initialize(void)
 {
     // AD2CH0: ADC 2 data channel 0 done interrupt
-    // Priority: 5
-    IPC22bits.AD2CH0IP = 5;
+    // Priority: 6
+    IPC22bits.AD2CH0IP = 6;
     
     // AD3CH0: ADC 3 data channel 0 done interrupt
     // Priority: 5
@@ -53,8 +53,8 @@ void INTERRUPT_Initialize(void)
     IPC15bits.CNCIP = 1;
     
     // T1: Timer 1 interrupt
-    // Priority: 1
-    IPC6bits.T1IP = 1;
+    // Priority: 3
+    IPC6bits.T1IP = 3;
     
     // T2: Timer 2 interrupt
     // Priority: 1

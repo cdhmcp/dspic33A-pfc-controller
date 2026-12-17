@@ -277,14 +277,6 @@ void PFC_App_Init(void)
     // setpoint instead, read UREF back through a spare ADC channel - every ADC
     // core exposes it as ADnAN7 ("Uref Input") - or watch g_vref_dac.
 
-    // Adjust interrupt priorities: ADC2 (6) > ADC3 (5) > Timer1 (3) > Timer2 (1).
-    // Timer1 must sit above Timer2 so the 1ms slow tick (1/VAVG^2 divide + state
-    // machine) cannot delay the 10us fast tick - at equal priority Timer1 could not
-    // preempt it. MCC leaves both timers at 1; Timer2 keeps that (priority 0 is not
-    // usable, it disables the interrupt).
-    IPC22bits.AD2CH0IP = 6U;
-    IPC25bits.AD3CH0IP = 5U;
-    IPC6bits.T1IP      = 3U;
 
     // Prime ADC4 CH0 pipeline
     AD4SWTRGbits.CH0TRG = 1U;
