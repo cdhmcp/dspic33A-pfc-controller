@@ -5,7 +5,59 @@
 
 // === Debug Mode ===
 // Set to 1 to bypass state machine and test multiplier output on DAC3 and PWM output
-#define PFC_DEBUG_MODE              0U
+#define PFC_DEBUG_MODE              1U
+
+// === Op-Amp Follower Mode (bench bring-up only) ===
+// Puts OPA1 and OPA3 into unity-gain buffer mode so the signal path can be
+// walked end to end before the real compensation networks exist on the board.
+// Only has any effect when PFC_DEBUG_MODE is 1 - it is a bring-up aid, not a
+// runtime option, and it must be 0 for any build that regulates anything.
+//
+// Deliberately NOT named PFC_DEBUG_* beyond the gate above: PFC_DEBUG_MODE
+// already means "bypass the state machine and force test values", and two
+// safety-relevant knobs with DEBUG in the name is a mix-up waiting to happen
+// (same reasoning as PFC_TRACE_* - see docs/serial-trace.md).
+//
+// WHAT EACH AMP DOES IN THIS MODE
+//   OPA1: UGE = 1 while REFEN stays 1, so the buffer follows the *internal*
+//         UREF node, i.e. DAC1. RA2 therefore reads back VREF_DAC_FINAL.
+//         That is useful on purpose: per the 2026-12-09 devlog the
+//         DAC1 -> UREF -> OPA1(+) chain is otherwise unobservable (UREFCON
+//         OUTSEL = 0, no pin), and a dead chain is indistinguishable from a
+//         charged bus. This makes it directly measurable on a scope.
+//         Consequence: verr is a CONSTANT, so the multiplier tracks IAC alone.
+//   OPA3: UGE = 1 follows its (+) input on RB5. RB5 must be driven - a mid-rail
+//         10k/10k divider is enough. Left floating, RA5 and therefore the duty
+//         cycle are indeterminate.
+#ifndef PFC_OPAMP_FOLLOWER_MODE
+#define PFC_OPAMP_FOLLOWER_MODE     1U
+#endif
+
+// === Multiplier Output Scaling ===
+// The "Scaler" block between the multiplier and DAC3 in
+// docs/dspic-functional-blockdiagram-Buck-Boost.png was never implemented.
+// Without it the current reference is structurally ~1000x too small to move
+// DAC3: with the Q15 feedforward term, iac = verr = full scale and vavg at a
+// nominal 1581 counts, (iac*verr >> 12) * inv_vavg_sq >> 15 lands at 3 counts
+// out of a 205..3890 usable DAC window. The stage would command essentially
+// zero current at every operating point.
+//
+// This shift restores the missing gain by shortening the final right shift:
+//   current_ref = (temp * g_inv_vavg_sq) >> (15 - PFC_MULT_SCALE_SHIFT)
+//
+// Sized at the bench operating point (IAC a 0-2.0 V rectified sine = 0..2482
+// counts, vavg 1581, verr pinned at VREF_DAC_FINAL by follower mode): shift 10
+// gives a 0..2065 count swing on DAC3 - about half scale, leaving headroom for
+// verr to rise above the follower-mode constant once the real error amplifier
+// is wired. Shift 9 halves that, 11 would clip at the sine peak.
+//
+// PLACEHOLDER: this is a bench-derived number, not a design calculation. The
+// real value depends on the current-sense gain and shunt, neither of which
+// exists yet. Recompute from the measured Rsense/Zf before trusting it on
+// hardware that can deliver current.
+#define PFC_MULT_SCALE_SHIFT        10U
+_Static_assert(PFC_MULT_SCALE_SHIFT <= 15U,
+               "PFC_MULT_SCALE_SHIFT > 15 would make the final shift negative");
 
 // === Serial Trace (Curiosity Nano CDC, UART1 TX on RC10) ===
 // Program-flow trace to the on-board debugger's virtual COM port. Full message

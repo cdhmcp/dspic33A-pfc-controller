@@ -364,6 +364,16 @@ void TRACE_Event(uint8_t id, uint16_t w0, uint16_t w1,
     evt_head = next;    // publish last; see the ordering note at the top
 }
 
+// Telemetry word 2 carries the voltage setpoint normally, and the multiplier
+// output in bench follower mode where the setpoint is a parked constant. The
+// label is a macro so the column heading can never disagree with the value -
+// having it read "vref" while printing DAC3 would be worse than not logging it.
+#if PFC_DEBUG_MODE && PFC_OPAMP_FOLLOWER_MODE
+#define TELEM_W2_LABEL  "dac3"
+#else
+#define TELEM_W2_LABEL  "vref"
+#endif
+
 #if PFC_TRACE_TELEM
 // Paces the telemetry line and takes its snapshot on the ISR side, so the five
 // values belong to the same tick instead of being smeared across a main-loop
@@ -385,7 +395,18 @@ void TRACE_TelemTick(void)
         TRACE_Event((uint8_t)TRACE_ID_TELEM,
                     g_vavg_raw,
                     (uint16_t)AD1CH0DATA,
+#if PFC_DEBUG_MODE && PFC_OPAMP_FOLLOWER_MODE
+                    // The record is exactly five words and all five are in use,
+                    // so rather than widen it for every event this slot is
+                    // repurposed in follower mode only. g_vref_dac is parked at
+                    // VREF_DAC_FINAL and never moves in this mode, so it costs
+                    // nothing to drop; DAC3 is the multiplier output, which is
+                    // the single most useful number on the bench and has no
+                    // other observable (A1 silicon has no DACOUT pin for DAC3).
+                    (uint16_t)DAC3DATbits.DACDAT,
+#else
                     g_vref_dac,
+#endif
                     g_inv_vavg_sq,
                     (uint16_t)(PG1DC >> 4));    // duty in integer counts
     }
@@ -403,6 +424,17 @@ void TRACE_Banner(void)
 #if PFC_DEBUG_MODE
     TracePrintfB("*** PFC_DEBUG_MODE=1: state machine BYPASSED, PWM duty driven\n");
     TracePrintfB("*** straight from OPA3/ADC3. No soft-start, no pre-bias, no faults.\n");
+#if PFC_OPAMP_FOLLOWER_MODE
+    // Worth a banner line of its own: in this mode verr is a constant, so the
+    // multiplier tracks IAC alone and RA2 reads back the DAC1 setpoint rather
+    // than any error signal. Reading the telemetry without knowing that is
+    // how "verr never moves" gets misdiagnosed as a dead ADC.
+    TracePrintfB("*** FOLLOWER MODE: OPA1 buffers UREF onto RA2 (verr is CONSTANT),\n");
+    TracePrintfB("*** OPA3 buffers RB5 - drive RB5 or the duty is indeterminate.\n");
+#endif
+    TracePrintfB("mult   : scale shift %u (DAC3 = iac*verr*ffwd >> %u)\n",
+                 (unsigned int)PFC_MULT_SCALE_SHIFT,
+                 (unsigned int)(15U - PFC_MULT_SCALE_SHIFT));
 #endif
 }
 
@@ -437,6 +469,50 @@ void TRACE_InitSummary(uint16_t freq_idx, uint16_t period_int,
 void TRACE_InitFault(uint16_t fault_code)
 {
     TracePrintfB("INIT FAULT: %s - startup aborted\n", FaultName(fault_code));
+}
+
+void TRACE_FreqDividerCheck(uint16_t adc_counts, uint16_t forced_idx)
+{
+    // Same band arithmetic as PFC_FreqSelect_Read(), duplicated rather than
+    // shared because that function also consumes SW0 and returns a value the
+    // caller is expected to act on. Here the result is purely informational,
+    // so a read-only re-decode keeps the two uses from entangling.
+    int16_t decoded = -1;
+    for (uint8_t i = 0U; i < FREQ_SELECT_POSITIONS; i++)
+    {
+        uint16_t center = (uint16_t)(FREQ_BAND_OFFSET + ((uint16_t)i * FREQ_BAND_SPACING));
+        uint16_t low  = (center > FREQ_BAND_HALF_WIDTH)
+                            ? (uint16_t)(center - FREQ_BAND_HALF_WIDTH) : 0U;
+        uint16_t high = (uint16_t)(center + FREQ_BAND_HALF_WIDTH);
+
+        if ((adc_counts >= low) && (adc_counts <= high))
+        {
+            decoded = (int16_t)i;
+            break;
+        }
+    }
+
+    if (decoded < 0)
+    {
+        // Not a failure here - debug mode does not use this value - but it is
+        // what would abort startup in a normal build, so say so plainly.
+        TracePrintfB("freqdiv: %u counts = GUARD BAND (would fault a normal build)\n",
+                     (unsigned int)adc_counts);
+    }
+    else
+    {
+        TracePrintfB("freqdiv: %u counts = idx %u (%u kHz)\n",
+                     (unsigned int)adc_counts,
+                     (unsigned int)decoded,
+                     (unsigned int)(FREQ_BASE_KHZ
+                                    + ((uint32_t)decoded * FREQ_STEP_KHZ)));
+    }
+
+    if ((decoded < 0) || ((uint16_t)decoded != forced_idx))
+    {
+        TracePrintfB("freqdiv: NOTE debug mode is forcing idx %u instead\n",
+                     (unsigned int)forced_idx);
+    }
 }
 
 // === Main loop: drain, format, pump ===
@@ -524,13 +600,13 @@ void TRACE_Service(void)
                 // that is only required before a scrolling line.
                 SinkRing((uint8_t)'\r');
                 status_count = 0U;
-                TracePrintfStatus("RUN vavg=%4u verr=%4u vref=%4u ffwd=%5u duty=%5u",
+                TracePrintfStatus("RUN vavg=%4u verr=%4u " TELEM_W2_LABEL "=%4u ffwd=%5u duty=%5u",
                                   (unsigned int)ev->w[0], (unsigned int)ev->w[1],
                                   (unsigned int)ev->w[2], (unsigned int)ev->w[3],
                                   (unsigned int)ev->w[4]);
                 status_len = (uint8_t)status_count;
 #else
-                TracePrintf("RUN vavg=%4u verr=%4u vref=%4u ffwd=%5u duty=%5u\n",
+                TracePrintf("RUN vavg=%4u verr=%4u " TELEM_W2_LABEL "=%4u ffwd=%5u duty=%5u\n",
                             (unsigned int)ev->w[0], (unsigned int)ev->w[1],
                             (unsigned int)ev->w[2], (unsigned int)ev->w[3],
                             (unsigned int)ev->w[4]);

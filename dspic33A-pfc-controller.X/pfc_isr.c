@@ -15,7 +15,13 @@ void __attribute__((__interrupt__, no_auto_psv)) _AD2CH0Interrupt(void)
     if (g_pfc_running)
     {
         uint32_t temp = __builtin_muluu(iac_raw, verr_raw) >> ADC_SHIFT;
-        uint32_t current_ref = __builtin_muluu((uint16_t)temp, g_inv_vavg_sq) >> 15;
+        // The >> (15 - PFC_MULT_SCALE_SHIFT) is the "Scaler" block from the
+        // block diagram, folded into the Q15 normalisation instead of being a
+        // separate multiply - it costs nothing at run time. Without it the
+        // product is ~1000x too small to move DAC3 at all; see the derivation
+        // above PFC_MULT_SCALE_SHIFT in pfc_params.h.
+        uint32_t current_ref = __builtin_muluu((uint16_t)temp, g_inv_vavg_sq)
+                                   >> (15U - PFC_MULT_SCALE_SHIFT);
 
         //per datasheet DAC data is only guaranteed proportional from 0xCD and 0xF32 (about 5%-95% of VDD)
         if (current_ref > DAC_MAX_VALUE)

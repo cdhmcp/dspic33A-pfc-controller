@@ -210,6 +210,15 @@ void PFC_App_Init(void)
 
 #if PFC_DEBUG_MODE
     int8_t freq_index = (int8_t)FREQ_DEBUG_INDEX;
+
+    // Debug mode forces the frequency, so the RB10 divider is never consulted
+    // and a miswired or mis-valued one would go unnoticed. Read it anyway and
+    // report both numbers: the decode is a pure function of the ADC result, so
+    // this observes the divider without letting it change any behaviour.
+    // PFC_FreqSelect_Read() also consumes SW0, which is why it is not reused.
+    AD4SWTRGbits.CH1TRG = 1U;
+    while (!AD4STATbits.CH1RDY) { }
+    TRACE_FreqDividerCheck((uint16_t)AD4CH1DATA, (uint16_t)freq_index);
 #else
     int8_t freq_index = PFC_FreqSelect_Read();
 
@@ -278,6 +287,21 @@ void PFC_App_Init(void)
     // core exposes it as ADnAN7 ("Uref Input") - or watch g_vref_dac.
 
 
+    // MCC REGENERATION GUARD - not redundant, do not delete as cleanup.
+    // All four ADC4 channels are software-triggered (TRG1SRC = 1). MCC's
+    // generated adc4.c currently gets this right, but it has silently shipped
+    // TRG1SRC = 0 before: the 2026-07-22 devlog records exactly that for CH0,
+    // and the fixup added then was later removed once MCC's output looked
+    // correct - leaving no guard at all. The failure mode is the nastiest kind:
+    // AD4CH0 is VAVG, so a zeroed trigger means g_vavg_raw never leaves 0, the
+    // state machine sits in STANDBY forever waiting for brown-in, and there is
+    // no fault and no trace line to point at it. Four register writes are
+    // cheaper than rediscovering that.
+    AD4CH0CON1bits.TRG1SRC = 1U;    // VAVG        (AD4AN2 / RB7)
+    AD4CH1CON1bits.TRG1SRC = 1U;    // freq select (AD4AN4 / RB10)
+    AD4CH2CON1bits.TRG1SRC = 1U;    // dead time 1 (AD4AN0 / RB4)
+    AD4CH3CON1bits.TRG1SRC = 1U;    // dead time 5 (AD4AN1 / RB6)
+
     // Prime ADC4 CH0 pipeline
     AD4SWTRGbits.CH0TRG = 1U;
 
@@ -289,12 +313,27 @@ void PFC_App_Init(void)
 #if PFC_DEBUG_MODE
     // Debug mode: bypass state machine, enable multiplier immediately
     // PWM timebase runs to trigger ADC1/2/3, but output is forced low
+#if PFC_OPAMP_FOLLOWER_MODE
+    // Bench bring-up: both amps become unity-gain buffers so the signal path is
+    // walkable before the real compensation networks exist. See the long note
+    // above PFC_OPAMP_FOLLOWER_MODE in pfc_params.h for what each one follows.
+    //
+    // OPA1 stays ENABLED here (unlike the non-follower path below, which
+    // disables it): with UGE = 1 and REFEN still 1 it buffers the internal UREF
+    // node onto RA2, which is the only way to see the DAC1 -> UREF -> OPA1(+)
+    // chain on a pin. Leaving it enabled is the entire point - a disabled amp
+    // leaves RA2 undriven and the datasheet does not say what it reads then.
+    OPA1_UnityGainEnable(true);
+    OPA3_UnityGainEnable(true);
+#else
     OPA1_Disable();
     OPA3_UnityGainEnable(true);
-    // OPA1 is disabled just above, so the reference has no effect on any loop
-    // here. Park it at the final setpoint anyway: that makes the
-    // DAC1 -> UREF -> OPA1(+) chain measurable on the bench (read UREF back on a
-    // spare ADC channel as ADnAN7) without having to run the state machine.
+#endif
+    // Park the reference at the final setpoint. In follower mode that value is
+    // what OPA1 buffers onto RA2, so it is directly measurable. In the
+    // non-follower path OPA1 is disabled and the reference has no effect on any
+    // loop - parking it still makes the chain measurable by reading UREF back on
+    // a spare ADC channel as ADnAN7, without running the state machine.
     PFC_Vref_Set(VREF_DAC_FINAL);
     g_pfc_running = 1U;
     g_pfc_state = PFC_STATE_DEBUG;
@@ -347,7 +386,14 @@ static void PFC_EnterFault(pfc_fault_code_t code)
     PG5IOCON2bits.OVRENH = 1U;
     PG5IOCON2bits.OVRENL = 1U;
 
+    // Both generators now have their own Fault-1 PCI fed from CMP3 (PG5's was
+    // added in the 2026-12-16 MCC change), and each latch has to be terminated
+    // separately. Clearing only PG1's would leave PG5's latched forever, so the
+    // buck leg would stay dead after the first fault while the boost leg
+    // recovered out of the cooldown - a failure that only shows up on the
+    // *second* start attempt.
     PG1F1PCI1bits.SWTERM = 1U;
+    PG5F1PCI1bits.SWTERM = 1U;
 
     g_fault_code = code;
     g_pfc_state = PFC_STATE_FAULT;
@@ -546,6 +592,13 @@ void PFC_StateMachine_Tick(void)
                 state_counter = 0U;
                 brown_out_count = 0U;
                 ov_count = 0U;
+                // Leave immediately. Without this break the overcurrent check
+                // below also ran in the same tick, so a single tick could go
+                // SOFT_START -> RUNNING -> FAULT; because the trace hook at the
+                // end of this function diffs against the state on *entry*, that
+                // logged "SOFT_START -> FAULT" and the RUNNING pass through was
+                // invisible. RUNNING does its own FLT1EVT check on the next tick.
+                break;
             }
             // Check for hardware overcurrent fault during ramp
             if (PG1STATbits.FLT1EVT)
