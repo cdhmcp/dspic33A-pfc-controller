@@ -346,7 +346,10 @@
                 },
                 "mcc_generated_files/uart/uart1.h",
                 "mcc_generated_files/uart/uart_types.h",
-                "mcc_generated_files/uart/uart_interface.h"
+                "mcc_generated_files/uart/uart_interface.h",
+                "mcc_generated_files/cmp/src/cmp6.c",
+                "mcc_generated_files/cmp/src/cmp7.c",
+                "mcc_generated_files/cmp/src/cmp2.c"
             ]
         }
     ]

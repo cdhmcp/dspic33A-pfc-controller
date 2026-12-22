@@ -48,10 +48,13 @@
 static void (*CMP1_EventHandler)(void) = NULL;
 
 // Section: Driver Interface
-static const struct DAC_DC_INTERFACE dac1_dc_interface = {
+static const struct DAC_SLOPE_INTERFACE dac1_slope_interface = {
     .Enable = &CMP1_DACEnable,
     .Disable = &CMP1_DACDisable,
-    .DataWrite = &CMP1_DACDataWrite,
+    .DataHighWrite = &CMP1_DACDataHighWrite,
+    .DataLowWrite = &CMP1_DACDataLowWrite,
+    .SlopeWrite = &CMP1_DACSlopeWrite,
+    .SlopeUpdateMode = NULL,
 };
 
 const struct CMP_INTERFACE CMP_DAC1 = {
@@ -64,8 +67,8 @@ const struct CMP_INTERFACE CMP_DAC1 = {
     
     .EventCallbackRegister = &CMP1_EventCallbackRegister,
     .Tasks = &CMP1_Tasks,
-    .cmp_dac_dc_interface = &dac1_dc_interface,
-    .cmp_dac_slope_interface = NULL,
+    .cmp_dac_dc_interface = NULL,
+    .cmp_dac_slope_interface = &dac1_slope_interface,
 };
 
 // Section: CMP1 Module APIs
@@ -74,14 +77,14 @@ void CMP1_Initialize(void)
 {           
     // Comparator Register settings
     DACCTRL1 = 0x3F7F0000UL; //FCLKDIV 1:1; DNLADJ 0x0; SIDL disabled; ON disabled; NEGINLADJ 127; POSINLADJ 63; RREN disabled; 
-    DACCTRL2 = 0x8A0001UL; //TMODTIME 1; SSTIME 138; 
+    DACCTRL2 = 0x8A0055UL; //TMODTIME 85; SSTIME 138; 
     DAC1CON = 0x800CUL; //DACOEN disabled; UPDTMDIS disabled; IRQM Interrupts are disabled; DACEN enabled; UPDREQ disabled; UPDTRG Any write(s) to DACDAT or SLPDAT sets the UPDATE bit immediately; TMCB 0; 
-    DAC1CMP = 0x0UL; //INNSEL DACx; INPSEL CMP1A; CMPSTAT disabled; FLTREN disabled; CBE disabled; HYSSEL No hysteresis is selected; HYSPOL Rising Edge; 
+    DAC1CMP = 0x30008UL; //INNSEL DACx; INPSEL CMP1B; CMPSTAT disabled; FLTREN disabled; CBE disabled; HYSSEL 45 mv hysteresis; HYSPOL Rising Edge; 
 
     //Slope Settings
-    DAC1DAT = 0xCD00CDUL; //DACLOW 205; DACDAT 205; 
-    DAC1SLPCON = 0x0UL; //SLPSTRT None; SLPSTOPB None; SLPSTOPA None; HCFSEL None; FFSEN disabled; PSE Negative; TWME disabled; HME disabled; SLOPEN disabled; 
-    DAC1SLPDAT = 0x0UL; //SLPDAT 0; 
+    DAC1DAT = 0xA7E026CUL; //DACLOW 620; DACDAT 2686; 
+    DAC1SLPCON = 0x80000D01UL; //SLPSTRT PWM1; SLPSTOPB None; SLPSTOPA RPV 14; HCFSEL None; FFSEN disabled; PSE Negative; TWME disabled; HME disabled; SLOPEN enabled; 
+    DAC1SLPDAT = 0x18UL; //SLPDAT 24; 
     
     CMP1_EventCallbackRegister(&CMP1_EventCallback);
     

@@ -55,7 +55,7 @@ void PINS_Initialize(void)
     /****************************************************************************
      * Setting the GPIO Direction SFR(s)
      ***************************************************************************/
-    TRISA = 0x0FFDUL;
+    TRISA = 0x0EFDUL;
     TRISB = 0x0FFEUL;
     TRISC = 0x0AFFUL;
     TRISD = 0x0192UL;

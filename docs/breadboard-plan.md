@@ -77,12 +77,25 @@ was wrong.** `pwm.c:117` sets `PG1F1PCI2 = 0x40000000` — bit 30, which Table 1
 `// PSS 1073741824;` obscures this. The configuration is complete and the
 application depends on it:
 
-- `cmp3.c:79` — `DAC3CMP = 0x30012`: `CBE = 1` (comparator output enabled),
-  `INPSEL = CMP3C` (RA6), `INNSEL = CMPFN`, 45 mV hysteresis
+- `cmp3.c:79` — `DAC3CMP = 0x30012`: `INPSEL = CMP3C` (RA6), **`INNSEL = CMPNC`
+  (RA3)**, 45 mV hysteresis. *[CORRECTED 2026-12-22: an earlier revision read this as
+  `CBE = 1`, `INNSEL = CMPFN`, following MCC's comment. Decoded against §18.3.4, bit 10
+  (`CBE`, a post-slope blanking enable, not an output enable) is `0`, and
+  `INNSEL[2:0] = 0b010` = CMPNC = RA3.]*
 - `pfc_app.c:559`, `pfc_app.c:601` — `if (PG1STATbits.FLT1EVT) PFC_EnterFault(...)`
 - `pfc_app.c:358` — `PG1F1PCI1bits.SWTERM = 1U` clears the latch on fault entry
-- `pfc_isr.c:28` — the ADC2 ISR writes `DAC3DATbits.DACDAT` every cycle, making
-  **DAC3 the moving cycle-by-cycle current limit** compared against RA6
+- `pfc_isr.c:28` — the ADC2 ISR writes `DAC3DATbits.DACDAT` every cycle. *[CORRECTED:
+  this revision claimed that made DAC3 the moving current limit compared against RA6.
+  It doesn't. `INNSEL` selects RA3, not DAC3, so CMP3 actually compares RA6 against
+  the **Vout feedback node** (OPA1−).]*
+
+> **⚠ SUPERSEDED for the buck-boost build (2026-12-22).** In the new diagram RA6 is
+> OPA3's inverting summing node (RB5 = OA3IN+ is the reference, RC feedback from RA5
+> returns to RA6), so it sits near the RB5 voltage regardless of current. CMP3 has no
+> other usable input (CMP3A = RA5, CMP3B = RB5), and its own DAC is the current
+> reference. **Overcurrent moves to CMP7: CMP7B = RB11 vs DAC7, routed by
+> `PCI8R = 132` into the PG1/PG5 Fault 1 PCI.** See `mcc-buckboost-phase2.md` §1.1
+> and §3.5 / §4.1. The text below describes the Phase 1 build as it was.
 
 So **CMP3 already is the "peak overcurrent" comparator of the new diagram.** Do
 not reassign it. Three consequences for bench work:
@@ -140,9 +153,12 @@ config. Pin roles verified against DS70005591D Table 5.
 | VAVG (line RMS FF) | AD4CH0, `PINSEL=AD4AN2` | **RB7** | RC average of IAC |
 | OPA2 (VAVG buffer) | unity-gain follower | RB0 out / RB2 in | §3.3 |
 | CA out (current comp) | AD3CH0, `PINSEL=AD3AN0` | **RA5** | OPA3 output — scope |
-| Current sense | OPA3(-) **and CMP3C** | **RA6** | **AD2 W2**, level-shifted §3.4 |
+| Current sense | OPA3(-) | **RA6** | **AD2 W2**, level-shifted §3.4 |
 | CA (+) ref | OPA3(+) | **RB5** | mid-rail bias divider, §3.4 |
-| Peak overcurrent | **CMP3** → PG1 FLT1 | **RA6** | shared with OPA3(-) |
+| Peak overcurrent | **CMP7** (CMP7B) vs DAC7 → `PCI8R` → PG1+PG5 FLT1 | **RB11** | raw sense via own series R — *was CMP3/RA6, superseded §0.3* |
+| Boost modulator in | CMP1B | **RA4** | jumper from RA5 (OPA3 out) |
+| Buck modulator in | CMP2D | **RB8** | jumper from RA5 (OPA3 out) |
+| Diode emulation in | CMP6C | **RA11** | raw sense via own series R |
 | Freq select | AD4CH1, `PINSEL=AD4AN4` | **RB10** | 20-band divider / SW0 |
 | Dead-time PWM1 | AD4CH2, `PINSEL=AD4AN0` | **RB4** | tie GND = 100 ns |
 | Dead-time PWM5 | AD4CH3, `PINSEL=AD4AN1` | **RB6** | tie GND = 100 ns |
@@ -337,6 +353,10 @@ RB5 (OA3IN+) bias — mid-rail, NOT grounded:
 **Mid-rail on RB5 is a deliberate deviation from UCC3817 Figure 12**, which runs a
 true ground reference on bipolar supplies. On a single 3.3 V supply, grounding it
 clips immediately.
+
+> **Superseded for buck-boost:** overcurrent leaves RA6 for CMP7B/RB11 (§0.3, §6.2),
+> which removes the virtual-ground problem described below. The paragraph is kept as
+> the Phase 1 record.
 
 ⚠ **RA6 is shared three ways**: OPA3(−), CMP3C (the live overcurrent comparator per
 §0.3) and `CMPND`. That sharing is intentional and matches the UCC architecture —
@@ -724,15 +744,22 @@ adds delay through the pulse stretcher.
 
 | Role | Comparator | + input (INPSEL) | − input (INNSEL) | PWM path | Pin status |
 |---|---|---|---|---|---|
-| **Peak overcurrent** | **CMP3** *(already built)* | CMP3C = **RA6** | CMPFN | PSS 30 → PG1 FLT1 | in use today |
+| **Peak overcurrent** | **CMP7** | CMP7B = **RB11** | DAC7 (threshold) | `PCI8R` = 132 → PSS 8 → PG1+PG5 FLT1 | **free**, 8× drive |
 | **Buck modulator** | **CMP2** | CMP2D = **RB8** | DAC2 (ramp) | PSS 29 | **free**, header-accessible |
 | **Boost modulator** | **CMP1** | CMP1B = **RA4** | DAC1 (ramp) | PSS 28 | **idle**, verify §5 Step 7 |
-| **Diode emulation** | **CMP6** | CMP6C = **RA11** | DAC6 | PCInR remap | **free** |
+| **Diode emulation** | **CMP6** | CMP6C = **RA11** | DAC6 | `PCI9R` = 131 → PSS 9 → Sync PCI | **free** |
+| *(retired)* | CMP3 | — | `INNSEL` → DAC3 | fault PSS 30 removed | module kept as DAC3 driver |
 
 **Why each:**
 
-- **CMP3 → overcurrent.** Already wired and working (§0.3). Do not move it. RA6
-  being shared with OPA3(−) is the UCC arrangement, not an accident.
+- **CMP7 → overcurrent.** *[Revised 2026-12-22; the earlier revision kept CMP3.]*
+  CMP3 has no usable input in the buck-boost topology: RA6 is OPA3's inverting
+  summing node (a virtual ground near RB5), CMP3A/B are OPA3's output and + input,
+  and DAC3 is the current reference, so there's no threshold DAC either (§0.3). CMP7B
+  on RB11 is free, not a debug pin and not aliased to a CMPNx node, and DAC7 gives a
+  real software threshold. The PCInR remap latency is acceptable for a fault path;
+  the modulators keep the dedicated PSS bits. Do not enable `DACOEN` on DAC7 (odd →
+  DACOUT1 = RA1, shared with DAC3).
 - **CMP2 → buck modulator.** CMP2D on RB8 is the cleanest free analog pin:
   unclaimed, already ANSEL-enabled, brought out on the Nano header, and CMP2 owns
   PSS bit 29 so it needs no remap. CMP2A/B/C are OPA2's pins, but 2D alone suffices.
@@ -741,7 +768,7 @@ adds delay through the pulse stretcher.
 - **CMP1 → boost modulator.** CMP1 owns PSS bit 28. Its inputs are RA2 (OA1OUT),
   RA3 (OA1IN−) and RA4 (OA1IN+), and **RA4 is electrically idle** because
   `AMP1CON1.REFEN = 1` routes OPA1's + input to internal UREF. CMP1's comparator
-  block is also unconfigured (`DAC1CMP = 0x0`, `CBE = 0`) — DAC1 currently serves
+  block is also unconfigured (`DAC1CMP = 0x0`, `INPSEL` = CMP1A) — DAC1 currently serves
   only the UREF path. ⚠ **This is the one choice with a caveat**: RA4 remains
   physically bonded to OPA1's + input mux, and the interaction between driving that
   pad and `REFEN = 1` is not documented. **Verify per §5 Step 7 before committing.**
@@ -750,8 +777,11 @@ adds delay through the pulse stretcher.
   decision than the modulators, so paying the PCInR remap here is the right trade.
 
 **Fallbacks if RA4 does not work out**, in preference order — all need a `PCInR`
-remap: **CMP7B on RB11** (free, 8× drive) → **CMP5A on RA8** or **CMP5C on RA10** →
-**CMP8D on RB9** → **CMP4A on RB3**. Note RA8 is DACOUT2 and RA1 is DACOUT1, so using
+remap: **CMP5C on RA10** → **CMP8D on RB9** → **CMP4A on RB3** → **CMP5A on RA8**.
+*(CMP7B/RB11 used to head this list; it is now the overcurrent input.)* The same
+list is the overcurrent fallback if RB11 doesn't work out, so the boost modulator
+and overcurrent must not both take the same one. CMP5C/RA10 aliases CMPNE, so
+nothing else may select CMPNE. Note RA8 is DACOUT2 and RA1 is DACOUT1, so using
 either as a DAC output pin costs that comparator channel — don't spend RA8 on both a
 CMP5 input and the DAC2 ramp observation.
 
@@ -764,7 +794,10 @@ none of these need an ANSEL change. Unclaimed by any peripheral:
 **RA11** (CMP6C/CMPNF), **RB3** (CMP4A), **RB8** (CMP2D), **RB9** (CMP8D),
 **RB11** (CMP7B).
 
-CMP2, CMP5, CMP6, CMP7 and CMP8 blocks are entirely unused; CMP4's block is unused
+*Phase 2 claims RB8 (CMP2D), RA11 (CMP6C), RB11 (CMP7B) and RA8 (DACOUT2 for
+observing the DAC2 ramp). That leaves RA0, RA7, RA10, RB3 and RB9.*
+
+Before Phase 2, CMP2, CMP5, CMP6, CMP7 and CMP8 blocks were entirely unused; CMP4's block is unused
 though RB4 and RB7 are ADC-claimed.
 
 ⚠ **RA1 anomaly.** `TRISA = 0x0FFD` clears bit 1 (output) while `ANSELA` sets it

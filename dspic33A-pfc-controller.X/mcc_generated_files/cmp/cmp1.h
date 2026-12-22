@@ -100,9 +100,19 @@ extern const struct CMP_INTERFACE CMP_DAC1;
 #define CMP_DAC1_DACDisable CMP1_DACDisable
 /**
  * @ingroup  cmpdriver
- * @brief    This macro defines the Custom Name for \ref CMP1_DACDataWrite API
+ * @brief    This macro defines the Custom Name for \ref CMP1_DACDataHighWrite API
  */
-#define CMP_DAC1_DACDataWrite CMP1_DACDataWrite
+#define CMP_DAC1_DACDataHighWrite CMP1_DACDataHighWrite
+/**
+ * @ingroup  cmpdriver
+ * @brief    This macro defines the Custom Name for \ref CMP1_DACDataLowWrite API
+ */
+#define CMP_DAC1_DACDataLowWrite CMP1_DACDataLowWrite
+/**
+ * @ingroup  cmpdriver
+ * @brief    This macro defines the Custom Name for \ref CMP1_DACSlopeWrite API
+ */
+#define CMP_DAC1_DACSlopeWrite CMP1_DACSlopeWrite
 /**
  * @ingroup  cmpdriver
  * @brief    This macro defines the Custom Name for \ref CMP1_EventCallbackRegister API
@@ -195,6 +205,17 @@ inline static void CMP1_DACEnable(void)
 inline static void CMP1_DACDisable(void)
 {
     DAC1CONbits.DACEN = 0U;
+}
+
+/**
+ * @ingroup     cmpdriver
+ * @brief       This inline function writes higher limit of the slope
+ * @param[in]   dacHighLimit - higher limit of slope
+ * @return      none
+ */
+inline static void CMP1_DACDataHighWrite(uint16_t dacHighLimit)
+{
+    DAC1DATbits.DACDAT = dacHighLimit;
     //wait till update is complete, data registers are not writable until update is complete
     while(DAC1CONbits.UPDATE == 1U)
     {
@@ -202,14 +223,29 @@ inline static void CMP1_DACDisable(void)
 }
 
 /**
- * @ingroup    cmpdriver
- * @brief      This inline function writes DAC data to register
- * @param[in]  value - DAC Data write value
- * @return     none 
+ * @ingroup     cmpdriver
+ * @brief       This inline function writes lower limit of the slope
+ * @param[in]   dacLowLimit - lower limit of slope
+ * @return      none
  */
-inline static void CMP1_DACDataWrite(size_t value)
+inline static void CMP1_DACDataLowWrite(uint16_t dacLowLimit)
 {
-    DAC1DATbits.DACDAT = value;
+    DAC1DATbits.DACLOW = dacLowLimit;
+    //wait till update is complete, data registers are not writable until update is complete
+    while(DAC1CONbits.UPDATE == 1U)
+    {
+    }
+}
+
+/**
+ * @ingroup     cmpdriver
+ * @brief       This inline function writes slope rate
+ * @param[in]   slopeRate - inclination slope rate
+ * @return      none
+ */
+inline static void CMP1_DACSlopeWrite(uint16_t slopeRate)
+{
+    DAC1SLPDATbits.SLPDAT = slopeRate;
     //wait till update is complete, data registers are not writable until update is complete
     while(DAC1CONbits.UPDATE == 1U)
     {

@@ -76,7 +76,7 @@ void CMP3_Initialize(void)
     DACCTRL1 = 0x3F7F0000UL; //FCLKDIV 1:1; DNLADJ 0x0; SIDL disabled; ON disabled; NEGINLADJ 127; POSINLADJ 63; RREN disabled; 
     DACCTRL2 = 0x8A0001UL; //TMODTIME 1; SSTIME 138; 
     DAC3CON = 0x810CUL; //DACOEN enabled; UPDTMDIS disabled; IRQM Interrupts are disabled; DACEN enabled; UPDREQ disabled; UPDTRG Any write(s) to DACDAT or SLPDAT sets the UPDATE bit immediately; TMCB 0; 
-    DAC3CMP = 0x30012UL; //INNSEL CMPFN; INPSEL CMP3C; CMPSTAT disabled; FLTREN disabled; CBE disabled; HYSSEL 45 mv hysteresis; HYSPOL Rising Edge; 
+    DAC3CMP = 0x21UL; //INNSEL AVSS; INPSEL Bandgap 0.8V; CMPSTAT disabled; FLTREN disabled; CBE disabled; HYSSEL No hysteresis is selected; HYSPOL Rising Edge; 
 
     //Slope Settings
     DAC3DAT = 0xCD00CDUL; //DACLOW 205; DACDAT 205; 
