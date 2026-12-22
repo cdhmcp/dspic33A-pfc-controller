@@ -188,6 +188,47 @@ _Static_assert(VREF_DAC_FINAL >= DAC_MIN_VALUE && VREF_DAC_FINAL <= DAC_MAX_VALU
                "VREF_DAC_FINAL outside the DAC's guaranteed-proportional range "
                "- check VOUT_TARGET_MV / VOUT_DIV_*_OHM / DAC_REF_MV");
 
+// ===========================================================================
+// TEMPORARY - A1 SILICON DAC OUTPUT OFFSET.  DELETE FOR A2 SILICON.
+// ===========================================================================
+// Rev A1 silicon does not reproduce the bottom of the DAC output range, so the
+// current reference written to DAC3 is lifted by a fixed ~500 mV to keep the
+// whole working range inside the region the part actually honours. Note the DAC
+// is only specified as proportional from DAC_MIN_VALUE (205) to DAC_MAX_VALUE
+// (3890) even on good silicon, and the multiplier legitimately commands values
+// below 205 at low demand - the erratum makes that region worse, not merely
+// out of spec.
+//
+// Applied in _AD2CH0Interrupt() (pfc_isr.c) as one unconditional add ahead of
+// the existing DAC_MAX_VALUE clamp. DAC1 is deliberately NOT offset: it drives
+// UREF -> OPA1(+), so an offset there would move the regulation point and would
+// also weaken the pre-bias sweep's "start below the bus" property.
+//
+// CONSEQUENCES, accepted for bring-up only:
+//   - Zero current demand no longer produces zero on DAC3, it produces this
+//     offset. On a stage that can actually deliver current that is a standing
+//     demand - which is the main reason this must not ship.
+//   - DAC3 also sets CMP3's trip threshold (DAC3CMP INPSEL = CMP3C/RA6,
+//     INNSEL = CMPFN), so the overcurrent trip point rises by the same amount.
+//     That direction is fail-safe - less sensitive, not more - but the
+//     threshold is offset for as long as this is in place.
+//   - Headroom is adequate at the present bench scaling: with
+//     PFC_MULT_SCALE_SHIFT = 10 the peak lands near 2686 of 3890.
+#define DAC3_A1_ERRATA_OFFSET_MV    500U
+#define DAC3_A1_ERRATA_OFFSET \
+    ((uint16_t)(((uint32_t)DAC3_A1_ERRATA_OFFSET_MV * 4096UL) / DAC_REF_MV))
+
+// Useless if it does not clear the proportional floor, and dangerous if it eats
+// the usable range. Both bounds are checked so a careless edit to the millivolt
+// value fails the build instead of quietly producing a clamped DAC.
+_Static_assert(DAC3_A1_ERRATA_OFFSET > DAC_MIN_VALUE,
+               "DAC3_A1_ERRATA_OFFSET_MV does not clear the DAC's proportional "
+               "floor (DAC_MIN_VALUE) - the offset would not achieve anything");
+_Static_assert(DAC3_A1_ERRATA_OFFSET < (DAC_MAX_VALUE / 2U),
+               "DAC3_A1_ERRATA_OFFSET_MV eats more than half the DAC range - "
+               "the current reference would spend most of its time clamped");
+// ===========================================================================
+
 // === Scheduler Tick Rates ===
 // Timer1 (10us / 100 kHz): ADC software triggers + VAVG capture only - no counters.
 // Timer2 (1ms  / 1 kHz):   state machine, 1/VAVG^2 feedforward, heartbeat.

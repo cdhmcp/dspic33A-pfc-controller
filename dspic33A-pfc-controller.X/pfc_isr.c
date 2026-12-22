@@ -23,6 +23,15 @@ void __attribute__((__interrupt__, no_auto_psv)) _AD2CH0Interrupt(void)
         uint32_t current_ref = __builtin_muluu((uint16_t)temp, g_inv_vavg_sq)
                                    >> (15U - PFC_MULT_SCALE_SHIFT);
 
+        // TEMPORARY - A1 SILICON ONLY. DELETE FOR A2.
+        // A1 does not reproduce the bottom of the DAC output range, so lift the
+        // whole reference clear of it. Added before the clamp below so the
+        // ceiling still bounds the result. Raises the zero-demand floor off
+        // zero, and with it CMP3's overcurrent threshold - see the block above
+        // DAC3_A1_ERRATA_OFFSET in pfc_params.h for why that is acceptable here
+        // and why DAC1 is deliberately left alone.
+        current_ref += DAC3_A1_ERRATA_OFFSET;
+
         //per datasheet DAC data is only guaranteed proportional from 0xCD and 0xF32 (about 5%-95% of VDD)
         if (current_ref > DAC_MAX_VALUE)
             current_ref = DAC_MAX_VALUE;
@@ -35,6 +44,12 @@ void __attribute__((__interrupt__, no_auto_psv)) _AD2CH0Interrupt(void)
     }
     else
     {
+        // Deliberately NOT offset by DAC3_A1_ERRATA_OFFSET, unlike the running
+        // branch above. Stopped means zero demand, and since DAC3 doubles as
+        // CMP3's threshold a floor of 0 is the most sensitive trip setting -
+        // the safe direction while the stage is not supposed to be delivering
+        // anything. The A1 erratum only costs output accuracy here, and an
+        // inaccurate zero while stopped is harmless.
         DAC3DATbits.DACDAT = 0;
         //should we turn off DAC here?
     }
